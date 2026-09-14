@@ -1,6 +1,6 @@
 export type Language = 'ar' | 'en';
 
-export type ThemeMode = 'dark';
+export type ThemeMode = 'light' | 'dark' | 'sepia';
 
 export type ArabicFont = 'amiri' | 'scheherazade' | 'cairo' | 'tajawal';
 

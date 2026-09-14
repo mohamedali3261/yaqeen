@@ -203,7 +203,6 @@ class SalawatService {
         const audio = new Audio();
         audio.preload = 'auto';
         audio.volume = 0.95;
-        audio.crossOrigin = 'anonymous'; // Handle CORS
         this.activeAudio = audio;
 
         let hasResolved = false;
@@ -239,7 +238,10 @@ class SalawatService {
         };
 
         audio.onerror = (e) => {
-          console.error('[Salawat] Audio error:', url, e);
+          if (!audio.src || this.activeAudio !== audio) {
+            return;
+          }
+          console.warn('[Salawat] Audio could not be loaded:', url, e);
           cleanup();
           if (!hasResolved) {
             hasResolved = true;
@@ -320,6 +322,10 @@ class SalawatService {
   public stop() {
     if (this.activeAudio) {
       try {
+        this.activeAudio.onplay = null;
+        this.activeAudio.onerror = null;
+        this.activeAudio.onended = null;
+        this.activeAudio.oncanplay = null;
         this.activeAudio.pause();
         this.activeAudio.currentTime = 0;
         this.activeAudio.src = '';
@@ -364,4 +370,3 @@ class SalawatService {
 }
 
 export const salawatService = new SalawatService();
-

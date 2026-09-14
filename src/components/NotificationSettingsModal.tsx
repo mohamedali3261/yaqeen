@@ -83,7 +83,7 @@ export const NotificationSettingsModal: React.FC = () => {
     if ('Notification' in window && Notification.permission === 'granted') {
       new Notification(title, {
         body: desc,
-        icon: '/favicon.ico'
+        icon: '/favicon.svg'
       });
     }
 

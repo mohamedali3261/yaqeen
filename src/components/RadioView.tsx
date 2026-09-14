@@ -3,19 +3,374 @@ import { motion } from 'motion/react';
 import { useApp } from '../context/AppContext';
 import { Radio, Play, Pause, Search, Volume2, AlertCircle, Loader2 } from 'lucide-react';
 import { GlassButton } from './GlassButton';
+import { RECITERS_LIST } from '../data/quranData';
+import radioData from '../../radio_data.json';
 
 interface RadioStation {
-  id: number;
+  id: string | number;
   name: string;
   url: string;
   recent_date: string;
+  country?: RadioCountry;
+  contentType?: RadioContentType;
 }
+
+interface ApiRadioStation {
+  stationuuid?: string;
+  name?: string;
+  url?: string;
+  url_resolved?: string;
+  country?: string;
+  tags?: string;
+  languagecodes?: string;
+  lastcheckok?: number;
+  votes?: number;
+}
+
+interface RadioDataEntry {
+  id: number;
+  name: string;
+  url: string;
+  country?: string;
+  genres?: string[];
+}
+
+type RadioCountry = 'egypt' | 'saudi' | 'kuwait' | 'uae' | 'yemen' | 'oman' | 'iraq' | 'other';
+type RadioContentType = 'quran' | 'athkar' | 'hadith' | 'stories' | 'lessons';
+
+const classicEgyptianReciters: RadioStation[] = [
+  {
+    id: 100001,
+    name: 'تلاوات الشيخ عبد الباسط عبد الصمد',
+    url: 'https://server7.mp3quran.net/basit/001.mp3',
+    recent_date: '1950-01-01',
+    country: 'egypt',
+    contentType: 'quran'
+  },
+  {
+    id: 100002,
+    name: 'تلاوات الشيخ محمد صديق المنشاوي',
+    url: 'https://server10.mp3quran.net/minsh/001.mp3',
+    recent_date: '1950-01-01',
+    country: 'egypt',
+    contentType: 'quran'
+  },
+  {
+    id: 100003,
+    name: 'تلاوات الشيخ محمود خليل الحصري',
+    url: 'https://server13.mp3quran.net/husr/001.mp3',
+    recent_date: '1950-01-01',
+    country: 'egypt',
+    contentType: 'quran'
+  },
+  {
+    id: 100004,
+    name: 'تلاوات الشيخ محمود علي البنا',
+    url: 'https://server8.mp3quran.net/bna/001.mp3',
+    recent_date: '1950-01-01',
+    country: 'egypt',
+    contentType: 'quran'
+  },
+  {
+    id: 100005,
+    name: 'تلاوات الشيخ مصطفى إسماعيل',
+    url: 'https://server8.mp3quran.net/mustafa/001.mp3',
+    recent_date: '1950-01-01',
+    country: 'egypt',
+    contentType: 'quran'
+  },
+  {
+    id: 100006,
+    name: 'تلاوات الشيخ محمد محمود الطبلاوي',
+    url: 'https://server12.mp3quran.net/tblawi/001.mp3',
+    recent_date: '1950-01-01',
+    country: 'egypt',
+    contentType: 'quran'
+  }
+];
+
+const reciterStations: RadioStation[] = RECITERS_LIST.map((reciter, index) => ({
+  id: 200000 + index,
+  name: `تلاوات الشيخ ${reciter.nameAr.replace(/\s*\((?:مرتل|المصحف المجود|المصحف المعلم)\)\s*/g, '')}`,
+  url: `${reciter.serverUrl}/001.mp3`,
+  recent_date: '1950-01-01',
+  country: getCountryFromReciter(reciter.nameAr),
+  contentType: 'quran'
+}));
+
+function getCountryFromReciter(name: string): RadioCountry {
+  if (
+    name.includes('عبد الباسط') ||
+    name.includes('المنشاوي') ||
+    name.includes('الحصري') ||
+    name.includes('البنا') ||
+    name.includes('الطبلاوي') ||
+    name.includes('إسماعيل')
+  ) return 'egypt';
+  if (
+    name.includes('السديس') ||
+    name.includes('الشريم') ||
+    name.includes('الدوسري') ||
+    name.includes('المعيقلي') ||
+    name.includes('الحذيفي') ||
+    name.includes('الجهني') ||
+    name.includes('جابر') ||
+    name.includes('أيوب')
+  ) return 'saudi';
+  if (name.includes('العجمي') || name.includes('الكويت')) return 'kuwait';
+  if (name.includes('العفاسي') || name.includes('بوخاطر')) return 'uae';
+  if (name.includes('اليمني')) return 'yemen';
+  if (name.includes('البلوشي')) return 'oman';
+  if (name.includes('الكردي')) return 'iraq';
+  return 'other';
+}
+
+const countryLabels: Record<RadioCountry, { ar: string; en: string }> = {
+  egypt: { ar: 'إذاعة القرآن الكريم المصرية', en: 'Egyptian Quran Radio' },
+  saudi: { ar: 'السعودية', en: 'Saudi Arabia' },
+  kuwait: { ar: 'الكويت', en: 'Kuwait' },
+  uae: { ar: 'الإمارات', en: 'United Arab Emirates' },
+  yemen: { ar: 'اليمن', en: 'Yemen' },
+  oman: { ar: 'عُمان', en: 'Oman' },
+  iraq: { ar: 'العراق', en: 'Iraq' },
+  other: { ar: 'دول أخرى', en: 'Other countries' }
+};
+
+const getCountry = (name: string): RadioCountry => {
+  if (name.includes('مصر') || name.includes('القاهرة') || name.includes('عبد الباسط') || name.includes('المنشاوي') || name.includes('الحصري') || name.includes('البنا') || name.includes('الطبلاوي') || name.includes('إسماعيل')) return 'egypt';
+  if (name.includes('السعود') || name.includes('الحرمين') || name.includes('مكة') || name.includes('المدينة')) return 'saudi';
+  if (name.includes('الكويت') || name.includes('العجمي') || name.includes('المعيقلي')) return 'kuwait';
+  if (name.includes('الإمارات') || name.includes('العفاسي') || name.includes('بوخاطر')) return 'uae';
+  if (name.includes('اليمن') || name.includes('اليمني')) return 'yemen';
+  if (name.includes('عمان') || name.includes('البلوشي')) return 'oman';
+  if (name.includes('العراق') || name.includes('الكردي')) return 'iraq';
+  return 'other';
+};
+
+const getCountryFromApi = (country?: string, name?: string): RadioCountry => {
+  const normalizedCountry = (country ?? '').toLowerCase();
+  if (normalizedCountry.includes('egypt') || normalizedCountry.includes('sudan')) return 'egypt';
+  if (normalizedCountry.includes('saudi')) return 'saudi';
+  if (normalizedCountry.includes('kuwait')) return 'kuwait';
+  if (normalizedCountry.includes('emirates')) return 'uae';
+  if (normalizedCountry.includes('yemen')) return 'yemen';
+  if (normalizedCountry.includes('oman')) return 'oman';
+  if (normalizedCountry.includes('iraq')) return 'iraq';
+  if (normalizedCountry.includes('libya') || normalizedCountry.includes('lebanon') || normalizedCountry.includes('syria')) return 'other';
+  return getCountry(name ?? '');
+};
+
+const isQuranIslamicStation = (radio: ApiRadioStation): boolean => {
+  const searchableText = `${radio.name ?? ''} ${radio.tags ?? ''}`.toLowerCase();
+  const quranTerms = [
+    'quran',
+    'koran',
+    'قرآن',
+    'القران',
+    'تلاو',
+    'recitation',
+    'hafiz',
+    'islam',
+    'islamic',
+    'religion',
+    'دين'
+  ];
+  const unwantedTerms = [
+    'music',
+    'news',
+    'sport',
+    'talk',
+    'راديو عام',
+    'أخبار',
+    'موسيقى',
+    'رياضة'
+  ];
+
+  return (
+    quranTerms.some((term) => searchableText.includes(term)) &&
+    !unwantedTerms.some((term) => searchableText.includes(term)) &&
+    radio.lastcheckok !== 0
+  );
+};
+
+const OUR_QURAAN_PLAYLIST_URL = 'https://ourquraan.com/playlist/';
+
+const localRadioStationsData: RadioStation[] = (radioData.radios as RadioDataEntry[])
+  .filter((radio) =>
+    !radio.url.includes('/sayed_ramadan') &&
+    !radio.url.includes('/saber_abdul_hakam') &&
+    (
+      radio.name.includes('القاهرة') ||
+      radio.name.includes('القرآن') ||
+      radio.name.includes('القرأن') ||
+      radio.genres?.some((genre) => /quran|قرآن|اسلام/i.test(genre))
+    )
+  )
+  .map((radio) => ({
+    id: `ourquraan-${radio.id}`,
+    name: radio.name,
+    url: radio.url,
+    recent_date: new Date().toISOString(),
+    country: getCountryFromApi(radio.country, radio.name),
+    contentType: 'quran'
+  }));
+
+const egyptianStations = localRadioStationsData
+  .filter((radio) => radio.country === 'egypt')
+  .sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+
+const cairoQuranStation = localRadioStationsData.find(
+  (radio) => radio.name.includes('القاهرة') || radio.name.includes('القرآن الكريم من القاهرة')
+);
+
+const verifiedArchiveReciters: RadioStation[] = [
+  {
+    id: 'archive-mohamed-omran',
+    name: 'إذاعة الشيخ محمد عمران',
+    url: 'https://archive.org/download/SheikhMohamedOmran/01-SOB7AN-MAN-BI7AL-AL3BAD-3ALIM.mp3',
+    recent_date: '1950-01-01',
+    country: 'egypt',
+    contentType: 'quran'
+  },
+  {
+    id: 'archive-ali-mahmoud',
+    name: 'إذاعة الشيخ علي محمود',
+    url: 'https://archive.org/download/ali-mahmoud/008.mp3',
+    recent_date: '1950-01-01',
+    country: 'egypt',
+    contentType: 'quran'
+  },
+  {
+    id: 'archive-youssef-bahtimi',
+    name: 'إذاعة الشيخ يوسف البهتيمي',
+    url: 'https://archive.org/download/KamilYusufAl-Bahtimi/Amazing-%20Qari%20Kamil%20Yusuf%20al%20Bahtimi%2C%20Surah%20Shams.mp3',
+    recent_date: '1950-01-01',
+    country: 'egypt',
+    contentType: 'quran'
+  },
+  {
+    id: 'archive-mustafa-ismail',
+    name: 'إذاعة الشيخ مصطفى إسماعيل',
+    url: 'https://archive.org/download/Mustafa_Ismail_MP3_Quran/001.mp3',
+    recent_date: '1950-01-01',
+    country: 'egypt',
+    contentType: 'quran'
+  },
+  {
+    id: 'archive-mohamed-refaat',
+    name: 'إذاعة الشيخ محمد رفعت',
+    url: 'https://archive.org/download/Mohamed_Refaat_KSA/006_141-147.mp3',
+    recent_date: '1950-01-01',
+    country: 'egypt',
+    contentType: 'quran'
+  },
+  {
+    id: 'archive-taha-fashni',
+    name: 'إذاعة الشيخ طه الفشني',
+    url: 'https://archive.org/download/taha-al-fashni/101.mp3',
+    recent_date: '1950-01-01',
+    country: 'egypt',
+    contentType: 'quran'
+  },
+  {
+    id: 'archive-abdelfattah-tarouti',
+    name: 'إذاعة الشيخ عبد الفتاح الطاروطي',
+    url: 'https://archive.org/download/abdul-fattah-al-tarouti/003.mp3',
+    recent_date: '1950-01-01',
+    country: 'egypt',
+    contentType: 'quran'
+  },
+  {
+    id: 'archive-mohamed-tablawi',
+    name: 'إذاعة الشيخ محمد محمود الطبلاوي',
+    url: 'https://archive.org/download/lifeways11_gmail_001_20180201_0021/001.mp3',
+    recent_date: '1950-01-01',
+    country: 'egypt',
+    contentType: 'quran'
+  }
+];
+
+const verifiedIslamicStations: RadioStation[] = [
+  {
+    id: 'qurango-athkar-sabah',
+    name: 'إذاعة أذكار الصباح',
+    url: 'https://qurango.net/radio/athkar_sabah',
+    recent_date: '2024-01-01',
+    country: 'other',
+    contentType: 'athkar'
+  },
+  {
+    id: 'qurango-athkar-masa',
+    name: 'إذاعة أذكار المساء',
+    url: 'https://qurango.net/radio/athkar_masa',
+    recent_date: '2024-01-01',
+    country: 'other',
+    contentType: 'athkar'
+  },
+  {
+    id: 'qurango-bukhari',
+    name: 'إذاعة صحيح البخاري',
+    url: 'https://qurango.net/radio/saheh-bokharee',
+    recent_date: '2024-01-01',
+    country: 'saudi',
+    contentType: 'hadith'
+  },
+  {
+    id: 'qurango-muslim',
+    name: 'إذاعة صحيح مسلم',
+    url: 'https://qurango.net/radio/saheh-muslim',
+    recent_date: '2024-01-01',
+    country: 'saudi',
+    contentType: 'hadith'
+  },
+  {
+    id: 'alukah-hadith',
+    name: 'إذاعة الحديث وعلومه',
+    url: 'https://radio.alukah.net/hadith',
+    recent_date: '2024-01-01',
+    country: 'saudi',
+    contentType: 'hadith'
+  },
+  {
+    id: 'qurango-sahabah',
+    name: 'إذاعة قصص الصحابة',
+    url: 'https://qurango.net/radio/sahabah',
+    recent_date: '2024-01-01',
+    country: 'saudi',
+    contentType: 'stories'
+  },
+  {
+    id: 'qurango-sirah',
+    name: 'إذاعة مختصر السيرة النبوية',
+    url: 'https://qurango.net/radio/almukhtasar_fi_alsiyra',
+    recent_date: '2024-01-01',
+    country: 'saudi',
+    contentType: 'stories'
+  },
+  {
+    id: 'alukah-lessons',
+    name: 'إذاعة السلوك والآداب والأخلاق',
+    url: 'https://radio.alukah.net/assuluk',
+    recent_date: '2024-01-01',
+    country: 'saudi',
+    contentType: 'lessons'
+  }
+];
+
+const localRadioStations: RadioStation[] = [
+  ...(cairoQuranStation ? [cairoQuranStation] : []),
+  ...verifiedIslamicStations,
+  ...verifiedArchiveReciters,
+  ...egyptianStations.filter((radio) => radio.id !== cairoQuranStation?.id),
+  ...localRadioStationsData.filter((radio) => radio.country !== 'egypt')
+];
 
 export const RadioView: React.FC = () => {
   const { theme, language } = useApp();
   const [radios, setRadios] = useState<RadioStation[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [retryToken, setRetryToken] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   
   const [activeRadio, setActiveRadio] = useState<RadioStation | null>(null);
@@ -23,68 +378,66 @@ export const RadioView: React.FC = () => {
   const [audioError, setAudioError] = useState(false);
   
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const playRequestRef = useRef(0);
 
   useEffect(() => {
-    const fetchRadios = async () => {
-      try {
-        setLoading(true);
-        // Using mp3quran API for live radios
-        const langParam = language === 'en' ? 'eng' : 'ar';
-        const response = await fetch(`https://mp3quran.net/api/v3/radios?language=${langParam}`);
-        if (!response.ok) throw new Error('Failed to fetch radios');
-        const data = await response.json();
-        
-        if (data && data.radios) {
-          const egyptRadio = {
-            id: 999999,
-            name: language === 'ar' ? 'إذاعة القرآن الكريم من القاهرة' : 'Egypt Quran Radio (Cairo)',
-            url: 'https://stream.radiojar.com/8s5u5tpdtwzuv',
-            recent_date: new Date().toISOString()
-          };
-          // Check if it already exists (unlikely but safe)
-          const fetchedRadios = data.radios.filter((r: RadioStation) => !r.name.includes('القاهرة') || !r.name.includes('إذاعة القرآن الكريم'));
-          setRadios([egyptRadio, ...fetchedRadios]);
-        } else {
-          throw new Error('Invalid data format');
-        }
-      } catch (err) {
-        console.error('Error fetching radios:', err);
-        setError(language === 'ar' ? 'عذراً، فشل تحميل الإذاعات.' : 'Sorry, failed to load radios.');
-      } finally {
-        setLoading(false);
+    setLoading(false);
+    setError(null);
+    setRadios(localRadioStations);
+  }, [language, retryToken]);
+
+  useEffect(() => {
+    return () => {
+      playRequestRef.current += 1;
+      audioRef.current?.pause();
+      if (audioRef.current) {
+        audioRef.current.removeAttribute('src');
+        audioRef.current.load();
       }
     };
+  }, []);
 
-    fetchRadios();
-  }, [language]);
+  const handlePlayPause = async (station: RadioStation) => {
+    const audio = audioRef.current;
+    if (!audio) return;
 
-  const handlePlayPause = (station: RadioStation) => {
     if (activeRadio?.id === station.id) {
-      // Toggle play/pause for current station
       if (isPlaying) {
-        audioRef.current?.pause();
+        audio.pause();
         setIsPlaying(false);
       } else {
-        audioRef.current?.play().catch(e => {
-          console.error("Audio play error", e);
-          setAudioError(true);
-        });
-        setIsPlaying(true);
-        setAudioError(false);
-      }
-    } else {
-      // Switch to new station
-      setActiveRadio(station);
-      setIsPlaying(true);
-      setAudioError(false);
-      
-      if (audioRef.current) {
-        audioRef.current.src = station.url;
-        audioRef.current.play().catch(e => {
-          console.error("Audio play error", e);
+        try {
+          await audio.play();
+          setIsPlaying(true);
+          setAudioError(false);
+        } catch (err) {
+          console.error('Audio play error:', err);
           setAudioError(true);
           setIsPlaying(false);
-        });
+        }
+      }
+    } else {
+      const requestId = ++playRequestRef.current;
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+      setActiveRadio(station);
+      setIsPlaying(false);
+      setAudioError(false);
+
+      audio.src = station.url;
+      audio.load();
+      try {
+        await audio.play();
+        if (requestId === playRequestRef.current) {
+          setIsPlaying(true);
+        }
+      } catch (err) {
+        if (requestId === playRequestRef.current) {
+          console.error('Audio play error:', err);
+          setAudioError(true);
+          setIsPlaying(false);
+        }
       }
     }
   };
@@ -93,24 +446,35 @@ export const RadioView: React.FC = () => {
 
   const categories = [
     { id: 'all', labelAr: 'الكل', labelEn: 'All' },
-    { id: 'egypt', labelAr: 'إذاعات مصر', labelEn: 'Egypt Radios' },
     { id: 'reciters', labelAr: 'قراء القرآن', labelEn: 'Reciters' },
-    { id: 'fatawa', labelAr: 'فتاوى ودروس', labelEn: 'Fatawa & Lessons' },
-    { id: 'translations', labelAr: 'تراجم ومعاني', labelEn: 'Translations' },
+    { id: 'athkar', labelAr: 'أذكار', labelEn: 'Athkar' },
+    { id: 'hadith', labelAr: 'الحديث والسنة', labelEn: 'Hadith & Sunnah' },
+    { id: 'stories', labelAr: 'قصص وسيرة', labelEn: 'Stories & Seerah' },
+    { id: 'lessons', labelAr: 'دروس وآداب', labelEn: 'Lessons & Manners' },
   ];
 
-  const getCategory = (name: string) => {
-    if (name.includes('القاهرة') || name.includes('مصر')) return 'egypt';
-    if (name.includes('فتاوى') || name.includes('تفسير') || name.includes('صحيح') || name.includes('سيرة') || name.includes('قصص') || name.includes('رياض')) return 'fatawa';
-    if (name.includes('ترجمة') || name.includes('translation') || name.includes('Translation')) return 'translations';
+  const getCategory = (radio: RadioStation) => {
+    if (radio.contentType) return radio.contentType === 'quran' ? 'reciters' : radio.contentType;
+    const name = radio.name;
+    if (name.includes('صحيح') || name.includes('حديث') || name.includes('سنة')) return 'hadith';
+    if (name.includes('سيرة') || name.includes('قصص') || name.includes('الصحابة')) return 'stories';
+    if (name.includes('أذكار') || name.includes('تكبير')) return 'athkar';
+    if (name.includes('فتاوى') || name.includes('تفسير') || name.includes('آداب') || name.includes('دروس')) return 'lessons';
     return 'reciters';
   };
 
   const filteredRadios = radios.filter(r => {
     const matchesSearch = r.name.toLowerCase().includes(searchQuery.toLowerCase());
     if (activeCategory === 'all') return matchesSearch;
-    return matchesSearch && getCategory(r.name) === activeCategory;
+    return matchesSearch && getCategory(r) === activeCategory;
   });
+
+  const groupedRadios = (Object.keys(countryLabels) as RadioCountry[])
+    .map((country) => ({
+      country,
+      stations: filteredRadios.filter((radio) => (radio.country ?? getCountry(radio.name)) === country)
+    }))
+    .filter((group) => group.stations.length > 0);
 
   return (
     <div className="w-full max-w-6xl mx-auto flex flex-col gap-6 font-cairo">
@@ -137,13 +501,21 @@ export const RadioView: React.FC = () => {
           <Radio size={30} strokeWidth={1.5} className="sm:w-9 sm:h-9" />
         </div>
         <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
-          {language === 'ar' ? 'الإذاعات المباشرة' : 'Live Radio'}
+          {language === 'ar' ? 'إذاعة القرآن الكريم - قراء العالم' : 'Quran Radio - Reciters Around the World'}
         </h1>
         <p className="text-slate-600 dark:text-slate-400 max-w-xl text-sm sm:text-base">
           {language === 'ar' 
-            ? 'استمع إلى البث المباشر لتلاوات القرآن الكريم بمختلف الروايات، وإذاعات الفتاوى، والدروس، والرقية الشرعية.'
-            : 'Listen to live 24/7 broadcasts of Quran recitations, fatwas, lessons, and ruqyah.'}
+            ? 'استمع إلى تلاوات القرآن الكريم مرتبة حسب دولة القارئ، مع مجموعة خاصة من عمالقة التلاوة المصريين القدامى.'
+            : 'Listen to Quran recitations grouped by the reciter’s country, including Egypt’s classic reciters.'}
         </p>
+        <a
+          href={OUR_QURAAN_PLAYLIST_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="text-xs font-semibold text-teal-600 underline decoration-teal-500/40 underline-offset-4 hover:text-teal-700 dark:text-teal-400 dark:hover:text-teal-300"
+        >
+          {language === 'ar' ? 'المصدر: قرآننا - قائمة التلاوات' : 'Source: OurQuraan playlist'}
+        </a>
       </motion.div>
 
       {/* Categories Filter */}
@@ -206,7 +578,7 @@ export const RadioView: React.FC = () => {
             </div>
             
             <button 
-              onClick={() => handlePlayPause(activeRadio)}
+              onClick={() => void handlePlayPause(activeRadio)}
               className="w-10 h-10 sm:w-12 sm:h-12 shrink-0 rounded-lg sm:rounded-xl bg-teal-500 text-white hover:bg-teal-600 flex items-center justify-center shadow-md transition-transform hover:scale-105 active:scale-95 ml-2"
             >
               {isPlaying ? <Pause size={20} className="fill-current" /> : <Play size={20} className="fill-current ml-1" />}
@@ -238,14 +610,48 @@ export const RadioView: React.FC = () => {
           <p className="font-medium text-base sm:text-lg">{language === 'ar' ? 'جاري تحميل الإذاعات...' : 'Loading radios...'}</p>
         </div>
       ) : error ? (
-        <div className="flex flex-col items-center justify-center py-20 gap-4 text-red-500">
+        <div className="flex flex-col items-center justify-center py-20 gap-4 text-red-500 text-center">
           <AlertCircle size={40} className="sm:w-12 sm:h-12" />
           <p className="text-base sm:text-lg font-medium">{error}</p>
+          <button
+            type="button"
+            onClick={() => setRetryToken((token) => token + 1)}
+            className="rounded-xl bg-teal-500 px-5 py-2.5 font-bold text-white transition-colors hover:bg-teal-600"
+          >
+            {language === 'ar' ? 'إعادة المحاولة' : 'Try again'}
+          </button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4 pb-20 pt-2">
-          {filteredRadios.length > 0 ? (
-            filteredRadios.map((station, i) => {
+        <div className="relative z-10 block w-full space-y-8 overflow-visible pb-20 pt-2">
+          <div className="relative z-30 block min-h-[76px] w-full rounded-2xl border border-emerald-400/50 bg-emerald-950 px-4 py-3 text-center opacity-100 shadow-lg shadow-emerald-950/20">
+            <h2 className="text-lg font-extrabold text-emerald-100 sm:text-2xl">
+              {language === 'ar' ? 'محطات القرآن الكريم والبث الإسلامي المباشر' : 'Live Quran and Islamic Radio Stations'}
+            </h2>
+            <p className="mt-1 text-xs font-medium text-emerald-200/80 sm:text-sm">
+              {language === 'ar' ? 'اختر دولة أو محطة للاستماع مباشرة' : 'Choose a country or station to listen live'}
+            </p>
+          </div>
+          {groupedRadios.length > 0 ? (
+            groupedRadios.map((group) => (
+              <section key={group.country} className="relative z-20 block w-full space-y-3 overflow-visible">
+                <div className="relative z-30 flex min-h-[68px] w-full items-center gap-3 rounded-2xl border-2 border-teal-400 bg-slate-900 px-4 py-3 opacity-100 shadow-md shadow-teal-950/20" dir={language === 'ar' ? 'rtl' : 'ltr'}>
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-500 text-white">
+                    <Radio size={18} />
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="block whitespace-nowrap text-base font-extrabold leading-6 text-white sm:text-xl">
+                      {language === 'ar' ? countryLabels[group.country].ar : countryLabels[group.country].en}
+                    </h2>
+                    <p className="block whitespace-nowrap text-xs font-medium leading-5 text-teal-300">
+                      {language === 'ar'
+                        ? `${group.stations.length} محطة قرآن وتلاوات مباشرة`
+                        : `${group.stations.length} Quran and live recitation stations`}
+                    </p>
+                  </div>
+                  <div className="mr-auto hidden h-px flex-1 bg-teal-200 dark:bg-teal-800 sm:block" />
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
+                {group.stations.map((station, i) => {
               const isActive = activeRadio?.id === station.id;
               
               return (
@@ -284,7 +690,12 @@ export const RadioView: React.FC = () => {
                       )}
                     </div>
                     
-                    <button className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-all ${
+                    <button
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        void handlePlayPause(station);
+                      }}
+                      className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-all ${
                       isActive 
                         ? 'bg-white text-teal-600 hover:scale-110 shadow-sm' 
                         : 'bg-slate-100 dark:bg-slate-800 text-slate-400 group-hover:bg-teal-500 group-hover:text-white'
@@ -312,7 +723,10 @@ export const RadioView: React.FC = () => {
                   </div>
                 </motion.div>
               );
-            })
+            })}
+                </div>
+              </section>
+            ))
           ) : (
             <div className="col-span-full py-16 text-center text-slate-500">
               {language === 'ar' ? 'لم يتم العثور على إذاعات مطابقة للبحث.' : 'No radios found matching your search.'}
