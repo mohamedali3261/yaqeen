@@ -13,6 +13,9 @@ import {
   X,
   Compass,
   Radio
+  ,BookMarked
+  ,ScrollText
+  ,CalendarCheck
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { soundEngine, triggerHaptic } from '../utils/audio';
@@ -34,6 +37,10 @@ export const BottomNav: React.FC = () => {
     { id: 'saved', labelAr: 'المحفوظات والمفضلة', labelEn: 'Saved Bookmarks', icon: <Bookmark className="w-5 h-5 text-amber-400" />, descAr: 'الآيات والأذكار والكتب المحفوظة' },
     { id: 'tasbih', labelAr: 'السبحة الإلكترونية', labelEn: 'Digital Tasbih', icon: <CircleDot className="w-5 h-5 text-rose-400" />, descAr: 'سبحة تفاعلية ثلاثية الأبعاد' },
     { id: 'radio', labelAr: 'الإذاعات المباشرة', labelEn: 'Live Radio', icon: <Radio className="w-5 h-5 text-indigo-400" />, descAr: 'إذاعات القرآن الكريم المباشرة' }
+    ,{ id: 'hadith', labelAr: 'الأحاديث النبوية', labelEn: 'Hadith', icon: <BookOpen className="w-5 h-5 text-amber-400" />, descAr: 'مختارات من كتب السنة' }
+    ,{ id: 'seerah', labelAr: 'السيرة النبوية', labelEn: 'Seerah', icon: <BookMarked className="w-5 h-5 text-emerald-400" />, descAr: 'محطات من حياة النبي ﷺ' }
+    ,{ id: 'stories', labelAr: 'قصص الأنبياء', labelEn: 'Prophets Stories', icon: <ScrollText className="w-5 h-5 text-purple-400" />, descAr: 'قصص الأنبياء والعبر' }
+    ,{ id: 'khatmah', labelAr: 'خطة الختمة', labelEn: 'Khatmah Plan', icon: <CalendarCheck className="w-5 h-5 text-teal-400" />, descAr: 'تابع وردك وختمتك القرآنية' }
   ];
 
   const handleTabClick = (tabId: ActiveTab) => {
@@ -43,7 +50,7 @@ export const BottomNav: React.FC = () => {
     setIsMoreSheetOpen(false);
   };
 
-  const isSecondaryActive = ['index', 'prayers', 'saved', 'tasbih', 'radio'].includes(activeTab);
+  const isSecondaryActive = ['index', 'prayers', 'saved', 'tasbih', 'radio', 'hadith', 'seerah', 'stories', 'khatmah'].includes(activeTab);
 
   return (
     <>

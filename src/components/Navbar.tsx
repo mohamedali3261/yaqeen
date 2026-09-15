@@ -20,7 +20,11 @@ import {
   Compass,
   Clock,
   Radio,
-  Video
+  Video,
+  MoreHorizontal
+  ,ScrollText
+  ,BookMarked
+  ,CalendarCheck
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { soundEngine, triggerHaptic } from '../utils/audio';
@@ -43,6 +47,24 @@ export const Navbar: React.FC = () => {
   } = useApp();
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isDesktopMoreOpen, setIsDesktopMoreOpen] = useState(false);
+
+  const desktopPrimaryItems = [
+    { id: 'home', labelAr: 'الرئيسية', labelEn: 'Home', icon: <Home className="w-3.5 h-3.5" />, activeClass: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25' },
+    { id: 'quran', labelAr: 'المصحف', labelEn: 'Quran', icon: <BookOpen className="w-3.5 h-3.5" />, activeClass: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25' },
+    { id: 'athkar', labelAr: 'الأذكار', labelEn: 'Athkar', icon: <Sparkles className="w-3.5 h-3.5" />, activeClass: 'bg-amber-500/15 text-amber-400 border-amber-500/25' },
+    { id: 'tasbih', labelAr: 'السبحة', labelEn: 'Tasbih', icon: <CircleDot className="w-3.5 h-3.5" />, activeClass: 'bg-rose-500/15 text-rose-400 border-rose-500/25' },
+    { id: 'library', labelAr: 'المكتبة', labelEn: 'Library', icon: <Compass className="w-3.5 h-3.5" />, activeClass: 'bg-cyan-500/15 text-cyan-400 border-cyan-500/25' },
+    { id: 'prayers', labelAr: 'المواقيت', labelEn: 'Prayers', icon: <Clock className="w-3.5 h-3.5" />, activeClass: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25' },
+    { id: 'radio', labelAr: 'إذاعة', labelEn: 'Radio', icon: <Radio className="w-3.5 h-3.5" />, activeClass: 'bg-teal-500/15 text-teal-400 border-teal-500/25' },
+    { id: 'video-creator', labelAr: 'صانع الفيديو', labelEn: 'Video Creator', icon: <Video className="w-3.5 h-3.5" />, activeClass: 'bg-purple-500/15 text-purple-400 border-purple-500/25' }
+  ];
+  const desktopMoreItems = [
+    { id: 'hadith', labelAr: 'الأحاديث', labelEn: 'Hadith', icon: <BookOpen className="w-4 h-4" /> },
+    { id: 'seerah', labelAr: 'السيرة', labelEn: 'Seerah', icon: <BookMarked className="w-4 h-4" /> },
+    { id: 'stories', labelAr: 'قصص الأنبياء', labelEn: 'Prophets Stories', icon: <ScrollText className="w-4 h-4" /> },
+    { id: 'khatmah', labelAr: 'الختمة', labelEn: 'Khatmah', icon: <CalendarCheck className="w-4 h-4" /> }
+  ];
 
   const cycleTheme = () => {
     if (soundEnabled) soundEngine.playClick();
@@ -94,16 +116,7 @@ export const Navbar: React.FC = () => {
 
         {/* Navigation Items - Desktop (Visible only on Large Screens lg:flex, hidden on Tablets/Mobiles) */}
         <div className="hidden lg:flex items-center gap-1.5">
-          {[
-            { id: 'home', labelAr: 'الرئيسية', labelEn: 'Home', icon: <Home className="w-3.5 h-3.5" />, activeClass: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25' },
-            { id: 'quran', labelAr: 'المصحف', labelEn: 'Quran', icon: <BookOpen className="w-3.5 h-3.5" />, activeClass: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25' },
-            { id: 'athkar', labelAr: 'الأذكار', labelEn: 'Athkar', icon: <Sparkles className="w-3.5 h-3.5" />, activeClass: 'bg-amber-500/15 text-amber-400 border-amber-500/25' },
-            { id: 'tasbih', labelAr: 'السبحة', labelEn: 'Tasbih', icon: <CircleDot className="w-3.5 h-3.5" />, activeClass: 'bg-rose-500/15 text-rose-400 border-rose-500/25' },
-            { id: 'library', labelAr: 'المكتبة', labelEn: 'Library', icon: <Compass className="w-3.5 h-3.5" />, activeClass: 'bg-cyan-500/15 text-cyan-400 border-cyan-500/25' },
-            { id: 'prayers', labelAr: 'المواقيت', labelEn: 'Prayers', icon: <Clock className="w-3.5 h-3.5" />, activeClass: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25' },
-            { id: 'radio', labelAr: 'إذاعة', labelEn: 'Radio', icon: <Radio className="w-3.5 h-3.5" />, activeClass: 'bg-teal-500/15 text-teal-400 border-teal-500/25' },
-            { id: 'video-creator', labelAr: 'صانع الفيديو', labelEn: 'Video Creator', icon: <Video className="w-3.5 h-3.5" />, activeClass: 'bg-purple-500/15 text-purple-400 border-purple-500/25' },
-          ].map((item) => {
+          {desktopPrimaryItems.map((item) => {
             const isActive = activeTab === item.id;
             return (
               <button
@@ -120,6 +133,38 @@ export const Navbar: React.FC = () => {
               </button>
             );
           })}
+          <div className="relative">
+            <button
+              onClick={() => setIsDesktopMoreOpen((open) => !open)}
+              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer font-cairo ${
+                desktopMoreItems.some((item) => item.id === activeTab)
+                  ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25'
+                  : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-white/5'
+              }`}
+            >
+              <MoreHorizontal className="w-3.5 h-3.5" />
+              <span>{language === 'ar' ? 'المزيد' : 'More'}</span>
+            </button>
+            {isDesktopMoreOpen && (
+              <div className="absolute left-0 top-full mt-2 z-50 min-w-48 rounded-2xl border border-slate-700 bg-slate-900/95 p-2 shadow-2xl backdrop-blur-xl">
+                {desktopMoreItems.map((item) => (
+                  <button
+                    key={item.id}
+                    onClick={() => {
+                      handleLinkClick(item.id);
+                      setIsDesktopMoreOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-2 rounded-xl px-3 py-2.5 text-right text-xs font-cairo transition-colors ${
+                      activeTab === item.id ? 'bg-emerald-500/15 text-emerald-300' : 'text-slate-300 hover:bg-white/10'
+                    }`}
+                  >
+                    {item.icon}
+                    <span>{language === 'ar' ? item.labelAr : item.labelEn}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Global Toolbar Buttons */}

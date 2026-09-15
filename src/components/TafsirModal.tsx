@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { TafsirData, QuranVerse } from '../types';
-import { getAyahTafsir } from '../data/tafsirData';
+import { getAyahTafsir } from '../data/tafsir';
 import {
   X,
   BookOpen,

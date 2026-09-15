@@ -19,6 +19,10 @@ import { ToastNotification } from './components/ToastNotification';
 import { GlobalAdhanPlayer } from './components/GlobalAdhanPlayer';
 import { QuranRepeatPage } from './components/QuranRepeatPage';
 import { QuranVideoCreatorWrapper } from './components/QuranVideoCreatorWrapper';
+import { HadithView } from './components/HadithView';
+import { SeerahView } from './components/SeerahView';
+import { QuranStoriesView } from './components/QuranStoriesView';
+import { KhatmahView } from './components/KhatmahView';
 import { motion, AnimatePresence } from 'motion/react';
 // @ts-ignore
 import bgImage from './assets/Ghh.jpg';
@@ -40,6 +44,10 @@ const MainContent: React.FC = () => {
       radio: { ar: 'الإذاعات المباشرة | يَقِين', en: 'Live Radio | Yaqeen' },
       tasbih: { ar: 'السبحة الإلكترونية | يَقِين', en: 'Digital Tasbih | Yaqeen' },
       'video-creator': { ar: 'صانع الفيديو القرآني | يَقِين', en: 'Quran Video Creator | Yaqeen' },
+      hadith: { ar: 'الأحاديث النبوية | يَقِين', en: 'Hadith | Yaqeen' },
+      seerah: { ar: 'السيرة النبوية | يَقِين', en: 'Seerah | Yaqeen' },
+      stories: { ar: 'قصص الأنبياء | يَقِين', en: 'Prophets Stories | Yaqeen' },
+      khatmah: { ar: 'خطة ختمة القرآن | يَقِين', en: 'Quran Khatmah | Yaqeen' },
     };
 
     const title = titles[activeTab] || titles.home;
@@ -129,6 +137,10 @@ const MainContent: React.FC = () => {
             {activeTab === 'radio' && <RadioView />}
             {activeTab === 'tasbih' && <TasbihView />}
             {activeTab === 'video-creator' && <QuranVideoCreatorWrapper />}
+            {activeTab === 'hadith' && <HadithView />}
+            {activeTab === 'seerah' && <SeerahView />}
+            {activeTab === 'stories' && <QuranStoriesView />}
+            {activeTab === 'khatmah' && <KhatmahView />}
           </motion.div>
         </AnimatePresence>
       </main>
