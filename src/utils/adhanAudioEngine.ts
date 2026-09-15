@@ -20,7 +20,9 @@ class AdhanAudioEngine {
     if (savedVol) {
       this.volume = parseFloat(savedVol);
     }
-    const savedAuto = localStorage.getItem('sakinah_auto_adhan_enabled');
+    const savedAuto =
+      localStorage.getItem('sakinah_auto_adhan_enabled') ??
+      localStorage.getItem('sakinah_auto_adhan');
     if (savedAuto !== null) {
       this.autoAdhanEnabled = savedAuto === 'true';
     }
@@ -292,4 +294,3 @@ class AdhanAudioEngine {
 }
 
 export const adhanAudioEngine = new AdhanAudioEngine();
-

@@ -81,7 +81,7 @@ export const FILE_STORIES: QuranStory[] = STORY_MARKERS.flatMap(([id, marker, ti
     chaptersAr: [{ title: titleAr, text: contentAr }],
     contentAr,
     lessonAr: 'تُقرأ القصة مع الرجوع إلى الآيات والأحاديث الصحيحة الواردة في مصادرها.',
-    source: 'ملف القصص المرفق: stories.ed',
-    sourceUrl: 'https://quran.com'
+    source: '',
+    sourceUrl: ''
   }];
 });

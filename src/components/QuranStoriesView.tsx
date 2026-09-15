@@ -143,7 +143,9 @@ export const QuranStoriesView: React.FC = () => {
             ))}</div>
           <div className="mt-8 space-y-4">
             <p className="rounded-2xl bg-purple-500/10 border border-purple-500/20 p-4 text-sm leading-8 text-purple-100 font-cairo"><strong>العبرة:</strong> {selectedStory.lessonAr}</p>
-            <a href={selectedStory.sourceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm text-purple-300 underline font-cairo"><ExternalLink className="w-4 h-4" /> {selectedStory.source}</a>
+            {selectedStory.source && selectedStory.sourceUrl && (
+              <a href={selectedStory.sourceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm text-purple-300 underline font-cairo"><ExternalLink className="w-4 h-4" /> {selectedStory.source}</a>
+            )}
           </div>
         </article>
       </div>

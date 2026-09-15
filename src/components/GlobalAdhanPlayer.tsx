@@ -123,7 +123,7 @@ export const GlobalAdhanPlayer: React.FC = () => {
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 50, scale: 0.95 }}
         transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-        className="fixed bottom-20 sm:bottom-24 left-3 right-3 sm:left-auto sm:right-6 sm:max-w-md z-40 pointer-events-auto"
+        className="fixed inset-x-3 bottom-20 sm:bottom-24 sm:left-auto sm:right-6 sm:max-w-md z-[60] pointer-events-auto"
       >
         <div
           className={`p-4 rounded-3xl border-2 shadow-2xl backdrop-blur-2xl transition-all ${
@@ -160,7 +160,8 @@ export const GlobalAdhanPlayer: React.FC = () => {
 
                 <button
                   onClick={handleStopAdhan}
-                  title={language === 'ar' ? 'إغلاق وإيقاف' : 'Close and Stop'}
+                  title={language === 'ar' ? 'إغلاق نافذة الأذان وإيقافه' : 'Close Adhan popup and stop'}
+                  aria-label={language === 'ar' ? 'إغلاق نافذة الأذان وإيقافه' : 'Close Adhan popup and stop'}
                   className="p-1 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/15 transition-colors cursor-pointer"
                 >
                   <X className="w-4 h-4" />
@@ -300,4 +301,3 @@ export const GlobalAdhanPlayer: React.FC = () => {
     </AnimatePresence>
   );
 };
-

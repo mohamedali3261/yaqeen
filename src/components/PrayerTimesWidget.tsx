@@ -74,7 +74,7 @@ export const PrayerTimesWidget: React.FC = () => {
   // Summer / Winter Time (DST)
   const [isSummerTime, setIsSummerTime] = useState<boolean>(() => {
     const saved = localStorage.getItem('sakinah_prayer_dst');
-    return saved ? JSON.parse(saved) : true;
+    return saved ? JSON.parse(saved) : false;
   });
 
   // Calculation Method Authority
@@ -94,7 +94,8 @@ export const PrayerTimesWidget: React.FC = () => {
 
   // Auto-play adhan when prayer time arrives
   const [autoAdhanEnabled, setAutoAdhanEnabled] = useState<boolean>(() => {
-    return localStorage.getItem('sakinah_auto_adhan') === 'true';
+    const saved = localStorage.getItem('sakinah_auto_adhan');
+    return saved === null ? true : saved === 'true';
   });
 
   // Iqamah delays per prayer
@@ -228,6 +229,7 @@ export const PrayerTimesWidget: React.FC = () => {
 
   useEffect(() => {
     localStorage.setItem('sakinah_auto_adhan', autoAdhanEnabled.toString());
+    adhanAudioEngine.setAutoAdhanEnabled(autoAdhanEnabled);
   }, [autoAdhanEnabled]);
 
   useEffect(() => {
@@ -261,17 +263,14 @@ export const PrayerTimesWidget: React.FC = () => {
     return `${String(newH).padStart(2, '0')}:${String(newM).padStart(2, '0')}`;
   };
 
-  const formatTime12hWithSeconds = (time24: string): string => {
+  const formatTime12h = (time24: string): string => {
     if (!time24) return '';
     const parts = time24.split(':');
     let h = parseInt(parts[0], 10);
     const m = parts[1] || '00';
-    const s = parts[2] || '00';
-    const isPM = h >= 12;
     h = h % 12;
     if (h === 0) h = 12;
-    const period = language === 'ar' ? (isPM ? 'م' : 'ص') : (isPM ? 'PM' : 'AM');
-    return `${String(h).padStart(2, '0')}:${m}:${s} ${period}`;
+    return `${String(h).padStart(2, '0')}:${m}`;
   };
 
   // Compute final prayer times with DST + juristic Asr + Fine-tune offsets
@@ -888,7 +887,7 @@ export const PrayerTimesWidget: React.FC = () => {
                       {language === 'ar' ? p.nameAr : p.nameEn}
                     </h3>
                     <p className="text-lg font-extrabold font-mono text-emerald-400 mt-0.5 animate-fade-in">
-                      {formatTime12hWithSeconds(p.time)}
+                      {formatTime12h(p.time)}
                     </p>
                     {p.key === 'asr' && asrMethod === 'hanafi' && (
                       <span className="text-[9px] text-amber-400 block font-cairo">مذهب حنفي</span>
