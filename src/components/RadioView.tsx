@@ -98,6 +98,49 @@ const reciterStations: RadioStation[] = RECITERS_LIST.map((reciter, index) => ({
   contentType: 'quran'
 }));
 
+const saudiReciters: RadioStation[] = [
+  {
+    id: 'saudi-abdulmuhsin-alqasim',
+    name: 'تلاوات الشيخ عبد المحسن القاسم',
+    url: 'https://server6.mp3quran.net/qasm/001.mp3',
+    recent_date: '1950-01-01',
+    country: 'saudi',
+    contentType: 'quran'
+  },
+  {
+    id: 'saudi-abdulrahman-alossy',
+    name: 'تلاوات الشيخ عبد الرحمن العوسي',
+    url: 'https://server6.mp3quran.net/aloosi/001.mp3',
+    recent_date: '1950-01-01',
+    country: 'saudi',
+    contentType: 'quran'
+  },
+  {
+    id: 'saudi-majed-alzamil',
+    name: 'تلاوات الشيخ ماجد الزامل',
+    url: 'https://server6.mp3quran.net/zamil/001.mp3',
+    recent_date: '1950-01-01',
+    country: 'saudi',
+    contentType: 'quran'
+  },
+  {
+    id: 'saudi-abdullah-almousa',
+    name: 'تلاوات الشيخ عبد الله الموسى',
+    url: 'https://server6.mp3quran.net/mousa/001.mp3',
+    recent_date: '1950-01-01',
+    country: 'saudi',
+    contentType: 'quran'
+  },
+  {
+    id: 'saudi-abdullah-alarkani',
+    name: 'تلاوات الشيخ عبد الله عواد الأركاني',
+    url: 'https://server6.mp3quran.net/arkani/001.mp3',
+    recent_date: '1950-01-01',
+    country: 'saudi',
+    contentType: 'quran'
+  }
+];
+
 function getCountryFromReciter(name: string): RadioCountry {
   if (
     name.includes('عبد الباسط') ||
@@ -193,8 +236,6 @@ const isQuranIslamicStation = (radio: ApiRadioStation): boolean => {
   );
 };
 
-const OUR_QURAAN_PLAYLIST_URL = 'https://ourquraan.com/playlist/';
-
 const localRadioStationsData: RadioStation[] = (radioData.radios as RadioDataEntry[])
   .filter((radio) =>
     !radio.url.includes('/sayed_ramadan') &&
@@ -222,6 +263,43 @@ const egyptianStations = localRadioStationsData
 const cairoQuranStation = localRadioStationsData.find(
   (radio) => radio.name.includes('القاهرة') || radio.name.includes('القرآن الكريم من القاهرة')
 );
+
+const saudiLiveStations: RadioStation[] = [
+  {
+    id: 'saudi-live-shatri',
+    name: 'بث مباشر - الشيخ أبو بكر الشاطري',
+    url: 'https://backup.qurango.net/radio/shaik_abu_bakr_al_shatri',
+    recent_date: '2024-01-01',
+    country: 'saudi',
+    contentType: 'quran'
+  },
+  {
+    id: 'saudi-live-maher',
+    name: 'بث مباشر - الشيخ ماهر المعيقلي',
+    url: 'https://backup.qurango.net/radio/maher',
+    recent_date: '2024-01-01',
+    country: 'saudi',
+    contentType: 'quran'
+  },
+  {
+    id: 'saudi-live-khalid',
+    name: 'بث مباشر - الشيخ خالد الجليل',
+    url: 'https://backup.qurango.net/radio/khalid_aljileel',
+    recent_date: '2024-01-01',
+    country: 'saudi',
+    contentType: 'quran'
+  },
+  {
+    id: 'saudi-live-yasser',
+    name: 'بث مباشر - الشيخ ياسر الدوسري',
+    url: 'https://backup.qurango.net/radio/yasser_aldosari',
+    recent_date: '2024-01-01',
+    country: 'saudi',
+    contentType: 'quran'
+  }
+];
+
+const saudiLiveStationUrls = new Set(saudiLiveStations.map((station) => station.url));
 
 const verifiedArchiveReciters: RadioStation[] = [
   {
@@ -359,10 +437,14 @@ const verifiedIslamicStations: RadioStation[] = [
 
 const localRadioStations: RadioStation[] = [
   ...(cairoQuranStation ? [cairoQuranStation] : []),
+  ...saudiLiveStations,
+  ...saudiReciters,
+  ...reciterStations,
+  ...classicEgyptianReciters,
   ...verifiedIslamicStations,
   ...verifiedArchiveReciters,
   ...egyptianStations.filter((radio) => radio.id !== cairoQuranStation?.id),
-  ...localRadioStationsData.filter((radio) => radio.country !== 'egypt')
+  ...localRadioStationsData.filter((radio) => radio.country !== 'egypt' && !saudiLiveStationUrls.has(radio.url))
 ];
 
 export const RadioView: React.FC = () => {
@@ -508,14 +590,6 @@ export const RadioView: React.FC = () => {
             ? 'استمع إلى تلاوات القرآن الكريم مرتبة حسب دولة القارئ، مع مجموعة خاصة من عمالقة التلاوة المصريين القدامى.'
             : 'Listen to Quran recitations grouped by the reciter’s country, including Egypt’s classic reciters.'}
         </p>
-        <a
-          href={OUR_QURAAN_PLAYLIST_URL}
-          target="_blank"
-          rel="noreferrer"
-          className="text-xs font-semibold text-teal-600 underline decoration-teal-500/40 underline-offset-4 hover:text-teal-700 dark:text-teal-400 dark:hover:text-teal-300"
-        >
-          {language === 'ar' ? 'المصدر: قرآننا - قائمة التلاوات' : 'Source: OurQuraan playlist'}
-        </a>
       </motion.div>
 
       {/* Categories Filter */}
