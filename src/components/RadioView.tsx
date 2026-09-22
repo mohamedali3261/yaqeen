@@ -301,6 +301,34 @@ const saudiLiveStations: RadioStation[] = [
 
 const saudiLiveStationUrls = new Set(saudiLiveStations.map((station) => station.url));
 
+const normalizeReciterName = (name: string): string =>
+  name
+    .replace(/^(?:بث مباشر|إذاعة|تلاوات?)\s*[-:：]?\s*/i, '')
+    .replace(/^الشيخ\s+/i, '')
+    .replace(/[إأآ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/[ـ\s]+/g, '')
+    .replace(/[^\u0621-\u063A\u0641-\u064A\u0660-\u0669a-z0-9]/gi, '')
+    .toLowerCase();
+
+const deduplicateRadioStations = (stations: RadioStation[]): RadioStation[] => {
+  const seenUrls = new Set<string>();
+  const seenReciters = new Set<string>();
+
+  return stations.filter((station) => {
+    if (seenUrls.has(station.url)) return false;
+    seenUrls.add(station.url);
+
+    if (station.contentType === 'quran') {
+      const reciterKey = normalizeReciterName(station.name);
+      if (seenReciters.has(reciterKey)) return false;
+      seenReciters.add(reciterKey);
+    }
+
+    return true;
+  });
+};
+
 const verifiedArchiveReciters: RadioStation[] = [
   {
     id: 'archive-mohamed-omran',
@@ -435,7 +463,7 @@ const verifiedIslamicStations: RadioStation[] = [
   }
 ];
 
-const localRadioStations: RadioStation[] = [
+const localRadioStations: RadioStation[] = deduplicateRadioStations([
   ...(cairoQuranStation ? [cairoQuranStation] : []),
   ...saudiLiveStations,
   ...saudiReciters,
@@ -445,7 +473,7 @@ const localRadioStations: RadioStation[] = [
   ...verifiedArchiveReciters,
   ...egyptianStations.filter((radio) => radio.id !== cairoQuranStation?.id),
   ...localRadioStationsData.filter((radio) => radio.country !== 'egypt' && !saudiLiveStationUrls.has(radio.url))
-];
+]);
 
 export const RadioView: React.FC = () => {
   const { theme, language } = useApp();
