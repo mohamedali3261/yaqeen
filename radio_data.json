@@ -623,7 +623,7 @@
     },
     {
       "name": "إذاعة سيد رمضان",
-      "url": "https://backup.qurango.net/radio/sayed_ramadan",
+      "url": "https://backup.qurango.net/radio/sayeed_ramadan",
       "img": "https://res.cloudinary.com/dpuforqi8/image/upload/v1773094224/radio_stations_v2/radio_station_025.jpg",
       "nameEn": "FM- Sayed Ramadan",
       "description": "Listen to Quran recitation by Sayed Ramadan with a calm, steady delivery perfect for daily listening and spiritual focus.",
@@ -638,7 +638,7 @@
     },
     {
       "name": "إذاعة شيرزاد عبدالرحمن طاهر",
-      "url": "https://backup.qurango.net/radio/shirzad_abdul_rahman_taher",
+      "url": "https://backup.qurango.net/radio/shirazad_taher",
       "img": "https://res.cloudinary.com/dpuforqi8/image/upload/v1773094225/radio_stations_v2/radio_station_026.jpg",
       "nameEn": "FM- Sherzad Abdul Rahman Taher",
       "description": "Stream Quran recitation by Sherzad Abdul Rahman Taher in clear audio for peaceful listening and daily devotion.",
@@ -653,7 +653,7 @@
     },
     {
       "name": "إذاعة صابر عبدالحكم",
-      "url": "https://backup.qurango.net/radio/saber_abdul_hakam",
+      "url": "https://backup.qurango.net/radio/saber_abdulhakm",
       "img": "https://res.cloudinary.com/dpuforqi8/image/upload/v1773094225/radio_stations_v2/radio_station_027.jpg",
       "nameEn": "FM- Saber Abdul Hakam",
       "description": "Enjoy Quran recitation by Saber Abdul Hakam with a gentle, reverent style ideal for reflection and worship.",
@@ -667,23 +667,8 @@
       "frequency": "FM 96.45"
     },
     {
-      "name": "إذاعة صالح الصهود",
-      "url": "https://backup.qurango.net/radio/saleh_alsahood",
-      "img": "https://res.cloudinary.com/dpuforqi8/image/upload/v1772234763/radio_covers/24_saleh_alsahood.jpg",
-      "nameEn": "FM- Saleh Al-Sahood",
-      "description": "Stream Quran recitation by Saleh Al-Sahood in high-quality audio for daily listening, calm, and spiritual focus.",
-      "country": "Saudi Arabia",
-      "genres": [
-        "Quran Recitation",
-        "Islamic",
-        "Spiritual"
-      ],
-      "id": 46,
-      "frequency": "FM 96.46"
-    },
-    {
       "name": "إذاعة صالح الهبدان",
-      "url": "https://backup.qurango.net/radio/saleh_al_habdan",
+      "url": "https://backup.qurango.net/radio/saleh_alhabdan",
       "img": "https://res.cloudinary.com/dpuforqi8/image/upload/v1772234764/radio_covers/25_saleh_alhabdan.jpg",
       "nameEn": "FM- Saleh Al-Habdan",
       "description": "Listen to Quran recitation by Saleh Al-Habdan with a peaceful delivery, perfect for reflection and daily worship.",
@@ -695,21 +680,6 @@
       ],
       "id": 47,
       "frequency": "FM 96.47"
-    },
-    {
-      "name": "إذاعة صالح الفوزان",
-      "url": "https://backup.qurango.net/radio/saleh_alfawzan",
-      "img": "https://res.cloudinary.com/dpuforqi8/image/upload/v1772234765/radio_covers/26_saleh_alfawzan.jpg",
-      "nameEn": "FM- Saleh Al-Fawzan",
-      "description": "Stream Quran recitation by Saleh Al-Fawzan in continuous audio for spiritual focus and daily remembrance.",
-      "country": "Saudi Arabia",
-      "genres": [
-        "Quran Recitation",
-        "Islamic",
-        "Spiritual"
-      ],
-      "id": 48,
-      "frequency": "FM 96.48"
     },
     {
       "name": "إذاعة صلاح البدير",
@@ -728,7 +698,7 @@
     },
     {
       "name": "إذاعة طارق عبدالغني دعوب",
-      "url": "https://backup.qurango.net/radio/tariq_abdulgani_daoub",
+      "url": "https://backup.qurango.net/radio/tareq_abdulgani_daawob",
       "img": "https://res.cloudinary.com/dpuforqi8/image/upload/v1772234769/radio_covers/30_tariq_daob.jpg",
       "nameEn": "FM- Tariq Abdul Ghani Daob",
       "description": "Listen to Quran recitation by Tariq Abdul Ghani Daob in smooth streaming audio for daily worship and calm.",
@@ -743,7 +713,7 @@
     },
     {
       "name": "إذاعة عادل الكلباني",
-      "url": "https://backup.qurango.net/radio/adel_alkalbani",
+      "url": "https://backup.qurango.net/radio/adel_alkhalbany",
       "img": "https://res.cloudinary.com/dpuforqi8/image/upload/v1773094280/radio_stations_v2/radio_station_091.jpg",
       "nameEn": "FM- Adel Al-Kalbani",
       "description": "Stream Quran recitation by Adel Al-Kalbani with a strong, resonant voice perfect for daily listening and reflection.",
@@ -758,7 +728,7 @@
     },
     {
       "name": "إذاعة عادل ريان",
-      "url": "https://backup.qurango.net/radio/adel_rayan",
+      "url": "https://backup.qurango.net/radio/adel_ryyan",
       "img": "https://res.cloudinary.com/dpuforqi8/image/upload/v1773094229/radio_stations_v2/radio_station_031.jpg",
       "nameEn": "FM- Adel Rayan",
       "description": "Enjoy Quran recitation by Adel Rayan with a peaceful, heartfelt delivery ideal for worship and daily devotion.",
@@ -773,7 +743,7 @@
     },
     {
       "name": "إذاعة عبدالباري الثبيتي",
-      "url": "https://backup.qurango.net/radio/abdulbari_althubaity",
+      "url": "https://backup.qurango.net/radio/abdelbari_altoubayti",
       "img": "https://res.cloudinary.com/dpuforqi8/image/upload/v1773094230/radio_stations_v2/radio_station_032.jpg",
       "nameEn": "FM- Abdul Bari Al-Thubaity",
       "description": "Stream Quran recitation by Abdul Bari Al-Thubaity in clear audio for spiritual focus and daily remembrance.",

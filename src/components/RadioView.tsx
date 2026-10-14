@@ -3,13 +3,17 @@ import { motion } from 'motion/react';
 import { useApp } from '../context/AppContext';
 import { Radio, Play, Pause, Search, Volume2, AlertCircle, Loader2 } from 'lucide-react';
 import { GlassButton } from './GlassButton';
-import { RECITERS_LIST } from '../data/quranData';
+import { RECITERS_LIST, SURAHS_METADATA } from '../data/quranData';
+import { TAWASHIH_ARTISTS } from '../data/tawashihData';
 import radioData from '../../radio_data.json';
 
 interface RadioStation {
   id: string | number;
   name: string;
   url: string;
+  fallbackUrl?: string;
+  sequential?: boolean;
+  serverBase?: string;
   recent_date: string;
   country?: RadioCountry;
   contentType?: RadioContentType;
@@ -35,8 +39,8 @@ interface RadioDataEntry {
   genres?: string[];
 }
 
-type RadioCountry = 'egypt' | 'saudi' | 'kuwait' | 'uae' | 'yemen' | 'oman' | 'iraq' | 'other';
-type RadioContentType = 'quran' | 'athkar' | 'hadith' | 'stories' | 'lessons';
+type RadioCountry = 'egypt' | 'saudi' | 'kuwait' | 'uae' | 'yemen' | 'oman' | 'iraq' | 'other' | 'tawashih';
+type RadioContentType = 'quran' | 'athkar' | 'hadith' | 'stories' | 'lessons' | 'tawashih';
 
 const classicEgyptianReciters: RadioStation[] = [
   {
@@ -73,30 +77,98 @@ const classicEgyptianReciters: RadioStation[] = [
   },
   {
     id: 100005,
-    name: 'تلاوات الشيخ مصطفى إسماعيل',
-    url: 'https://server8.mp3quran.net/mustafa/001.mp3',
+    name: 'بث مباشر - الشيخ مصطفى إسماعيل',
+    url: 'https://backup.qurango.net/radio/mustafa_ismail',
+    fallbackUrl: 'https://qurango.net/radio/mustafa_ismail',
     recent_date: '1950-01-01',
     country: 'egypt',
     contentType: 'quran'
   },
   {
     id: 100006,
-    name: 'تلاوات الشيخ محمد محمود الطبلاوي',
-    url: 'https://server12.mp3quran.net/tblawi/001.mp3',
+    name: 'بث مباشر - الشيخ محمد محمود الطبلاوي',
+    url: 'https://backup.qurango.net/radio/mohammad_altablaway',
+    fallbackUrl: 'https://qurango.net/radio/mohammad_altablaway',
     recent_date: '1950-01-01',
     country: 'egypt',
     contentType: 'quran'
   }
 ];
 
-const reciterStations: RadioStation[] = RECITERS_LIST.map((reciter, index) => ({
-  id: 200000 + index,
-  name: `تلاوات الشيخ ${reciter.nameAr.replace(/\s*\((?:مرتل|المصحف المجود|المصحف المعلم)\)\s*/g, '')}`,
-  url: `${reciter.serverUrl}/001.mp3`,
-  recent_date: '1950-01-01',
-  country: getCountryFromReciter(reciter.nameAr),
-  contentType: 'quran'
-}));
+const QURANGO_BACKUP = 'https://backup.qurango.net/radio';
+const QURANGO_PRIMARY = 'https://qurango.net/radio';
+
+// ربط كل قارئ ببثه المباشر الرسمي (qurango) حسب الـ id بتاعه في RECITERS_LIST.
+// اللي ملوش بث مباشر (كردي/يمني/أوزجان/أخيل) بيفضل على ملف mp3 ثابت كحل بديل.
+const RECITER_LIVE_SLUG: Record<string, string> = {
+  mishary: 'mishary_alafasi',
+  abdulbasit_murattal: 'abdulbasit_abdulsamad',
+  abdulbasit_mujawwad: 'abdulbasit_abdulsamad_mojawwad',
+  minshawi_murattal: 'mohammed_siddiq_alminshawi',
+  minshawi_mujawwad: 'mohammed_siddiq_alminshawi_mojawwad',
+  hussary_murattal: 'mahmoud_khalil_alhussary',
+  hussary_mujawwad: 'mahmoud_khalil_alhussary_mojawwad',
+  hussary_moalim: 'mahmoud_khalil_alhussary',
+  ghamdi: 'saad_alghamdi',
+  maher: 'maher',
+  yasser_dosari: 'yasser_aldosari',
+  sudais: 'abdulrahman_alsudaes',
+  shuraim: 'saud_alshuraim',
+  shatri: 'shaik_abu_bakr_al_shatri',
+  qatami: 'nasser_alqatami',
+  idris_abkar: 'idrees_abkr',
+  hazza_balushi: 'hazza',
+  ali_jaber: 'ali_jaber',
+  fares_abbad: 'fares_abbad',
+  ajmi: 'ahmad_alajmy',
+  banna: 'mahmoud_ali__albanna',
+  bukhatir: 'slaah_bukhatir',
+  basfar: 'abdullah_basfer',
+  khalid_jalil: 'khalid_aljileel',
+  hudhaifi: 'ali_alhuthaifi',
+  juhany: 'abdullah_aljohany',
+  muhammad_ayyub: 'mohammed_ayyub',
+  bandar_baleela: 'bandar_balilah',
+  salah_budair: 'salah_albudair',
+  tawfeeq_sayegh: 'tawfeeq_assayegh',
+  ahmed_nuaina: 'ahmad_nauina',
+};
+
+// نفس المحطة على الهوست الاحتياطي — لو الأساسي وقع نجرب البديل تلقائيًا.
+const qurangoFallback = (url: string): string | undefined =>
+  url.startsWith(`${QURANGO_BACKUP}/`) ? url.replace(QURANGO_BACKUP, QURANGO_PRIMARY) : undefined;
+
+const cleanReciterName = (nameAr: string): string =>
+  nameAr.replace(/\s*\((?:مرتل|المصحف المجود|المصحف المعلم)\)\s*/g, '');
+
+const reciterStations: RadioStation[] = RECITERS_LIST.map((reciter, index) => {
+  const slug = RECITER_LIVE_SLUG[reciter.id];
+  const name = cleanReciterName(reciter.nameAr);
+  const country = getCountryFromReciter(reciter.nameAr);
+  if (slug) {
+    const url = `${QURANGO_BACKUP}/${slug}`;
+    return {
+      id: 200000 + index,
+      name: `بث مباشر - الشيخ ${name}`,
+      url,
+      fallbackUrl: qurangoFallback(url),
+      recent_date: '1950-01-01',
+      country,
+      contentType: 'quran'
+    };
+  }
+  const serverBase = reciter.serverUrl.replace(/\/+$/, '');
+  return {
+    id: 200000 + index,
+    name: `تلاوات متواصلة - الشيخ ${name}`,
+    url: `${serverBase}/001.mp3`,
+    sequential: true,
+    serverBase,
+    recent_date: '1950-01-01',
+    country,
+    contentType: 'quran'
+  };
+});
 
 const saudiReciters: RadioStation[] = [
   {
@@ -176,7 +248,8 @@ const countryLabels: Record<RadioCountry, { ar: string; en: string }> = {
   yemen: { ar: 'اليمن', en: 'Yemen' },
   oman: { ar: 'عُمان', en: 'Oman' },
   iraq: { ar: 'العراق', en: 'Iraq' },
-  other: { ar: 'دول أخرى', en: 'Other countries' }
+  other: { ar: 'دول أخرى', en: 'Other countries' },
+  tawashih: { ar: 'التواشيح والابتهالات', en: 'Tawashih & Ibtihalat' }
 };
 
 const getCountry = (name: string): RadioCountry => {
@@ -251,6 +324,7 @@ const localRadioStationsData: RadioStation[] = (radioData.radios as RadioDataEnt
     id: `ourquraan-${radio.id}`,
     name: radio.name,
     url: radio.url,
+    fallbackUrl: qurangoFallback(radio.url),
     recent_date: new Date().toISOString(),
     country: getCountryFromApi(radio.country, radio.name),
     contentType: 'quran'
@@ -269,6 +343,7 @@ const saudiLiveStations: RadioStation[] = [
     id: 'saudi-live-shatri',
     name: 'بث مباشر - الشيخ أبو بكر الشاطري',
     url: 'https://backup.qurango.net/radio/shaik_abu_bakr_al_shatri',
+    fallbackUrl: 'https://qurango.net/radio/shaik_abu_bakr_al_shatri',
     recent_date: '2024-01-01',
     country: 'saudi',
     contentType: 'quran'
@@ -277,6 +352,7 @@ const saudiLiveStations: RadioStation[] = [
     id: 'saudi-live-maher',
     name: 'بث مباشر - الشيخ ماهر المعيقلي',
     url: 'https://backup.qurango.net/radio/maher',
+    fallbackUrl: 'https://qurango.net/radio/maher',
     recent_date: '2024-01-01',
     country: 'saudi',
     contentType: 'quran'
@@ -285,6 +361,7 @@ const saudiLiveStations: RadioStation[] = [
     id: 'saudi-live-khalid',
     name: 'بث مباشر - الشيخ خالد الجليل',
     url: 'https://backup.qurango.net/radio/khalid_aljileel',
+    fallbackUrl: 'https://qurango.net/radio/khalid_aljileel',
     recent_date: '2024-01-01',
     country: 'saudi',
     contentType: 'quran'
@@ -293,6 +370,7 @@ const saudiLiveStations: RadioStation[] = [
     id: 'saudi-live-yasser',
     name: 'بث مباشر - الشيخ ياسر الدوسري',
     url: 'https://backup.qurango.net/radio/yasser_aldosari',
+    fallbackUrl: 'https://qurango.net/radio/yasser_aldosari',
     recent_date: '2024-01-01',
     country: 'saudi',
     contentType: 'quran'
@@ -463,6 +541,17 @@ const verifiedIslamicStations: RadioStation[] = [
   }
 ];
 
+const tawshihStations: RadioStation[] = TAWASHIH_ARTISTS.flatMap((artist) =>
+  artist.tracks.map((track, index) => ({
+    id: `tawshih-${artist.id}-${index}`,
+    name: `${track.titleAr} - ${artist.nameAr}`,
+    url: track.url,
+    recent_date: '2024-01-01',
+    country: 'tawashih' as RadioCountry,
+    contentType: 'tawashih' as RadioContentType,
+  }))
+);
+
 const localRadioStations: RadioStation[] = deduplicateRadioStations([
   ...(cairoQuranStation ? [cairoQuranStation] : []),
   ...saudiLiveStations,
@@ -470,6 +559,7 @@ const localRadioStations: RadioStation[] = deduplicateRadioStations([
   ...reciterStations,
   ...classicEgyptianReciters,
   ...verifiedIslamicStations,
+  ...tawshihStations,
   ...verifiedArchiveReciters,
   ...egyptianStations.filter((radio) => radio.id !== cairoQuranStation?.id),
   ...localRadioStationsData.filter((radio) => radio.country !== 'egypt' && !saudiLiveStationUrls.has(radio.url))
@@ -486,6 +576,7 @@ export const RadioView: React.FC = () => {
   const [activeRadio, setActiveRadio] = useState<RadioStation | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [audioError, setAudioError] = useState(false);
+  const [seqSurah, setSeqSurah] = useState(1);
   
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const playRequestRef = useRef(0);
@@ -506,6 +597,9 @@ export const RadioView: React.FC = () => {
       }
     };
   }, []);
+
+  const sequentialSurahUrl = (station: RadioStation, surah: number): string =>
+    `${station.serverBase?.replace(/\/+$/, '')}/${String(surah).padStart(3, '0')}.mp3`;
 
   const handlePlayPause = async (station: RadioStation) => {
     const audio = audioRef.current;
@@ -534,8 +628,9 @@ export const RadioView: React.FC = () => {
       setActiveRadio(station);
       setIsPlaying(false);
       setAudioError(false);
+      if (station.sequential) setSeqSurah(1);
 
-      audio.src = station.url;
+      audio.src = station.sequential && station.serverBase ? sequentialSurahUrl(station, 1) : station.url;
       audio.load();
       try {
         await audio.play();
@@ -543,6 +638,21 @@ export const RadioView: React.FC = () => {
           setIsPlaying(true);
         }
       } catch (err) {
+        // لو السيرفر الأساسي وقع — جرب الهوست الاحتياطي تلقائيًا قبل إظهار الخطأ.
+        if (station.fallbackUrl) {
+          try {
+            audio.src = station.fallbackUrl;
+            audio.load();
+            await audio.play();
+            if (requestId === playRequestRef.current) {
+              setIsPlaying(true);
+              setAudioError(false);
+            }
+            return;
+          } catch (fallbackErr) {
+            console.error('Audio fallback play error:', fallbackErr);
+          }
+        }
         if (requestId === playRequestRef.current) {
           console.error('Audio play error:', err);
           setAudioError(true);
@@ -557,6 +667,7 @@ export const RadioView: React.FC = () => {
   const categories = [
     { id: 'all', labelAr: 'الكل', labelEn: 'All' },
     { id: 'reciters', labelAr: 'قراء القرآن', labelEn: 'Reciters' },
+    { id: 'tawashih', labelAr: 'تواشيح', labelEn: 'Tawashih' },
     { id: 'athkar', labelAr: 'أذكار', labelEn: 'Athkar' },
     { id: 'hadith', labelAr: 'الحديث والسنة', labelEn: 'Hadith & Sunnah' },
     { id: 'stories', labelAr: 'قصص وسيرة', labelEn: 'Stories & Seerah' },
@@ -590,7 +701,51 @@ export const RadioView: React.FC = () => {
     <div className="w-full max-w-6xl mx-auto flex flex-col gap-6 font-cairo">
       <audio
         ref={audioRef}
-        onEnded={() => setIsPlaying(false)}
+        onEnded={() => {
+          // التلاوة المتواصلة: عند انتهاء السورة شغّل اللي بعدها تلقائيًا (حتى 114 ثم العودة للأولى).
+          if (activeRadio?.sequential && activeRadio.serverBase && isPlaying) {
+            const next = seqSurah >= 114 ? 1 : seqSurah + 1;
+            setSeqSurah(next);
+            const audioEl = audioRef.current;
+            if (audioEl) {
+              audioEl.src = sequentialSurahUrl(activeRadio, next);
+              audioEl.load();
+              audioEl.play().then(() => {
+                setIsPlaying(true);
+                setAudioError(false);
+              }).catch((err) => {
+                console.error('Sequential play error:', err);
+                setAudioError(true);
+                setIsPlaying(false);
+              });
+            }
+          } else if (activeRadio?.contentType === 'tawashih' && isPlaying) {
+            // التواشيح: قائمة واحدة مجمعة — عند انتهاء التوشيح شغّل التالي في القائمة كلها،
+            // وبعد الأخير ارجع للأول (تكرار مستمر).
+            if (tawshihStations.length > 0) {
+              const idx = tawshihStations.findIndex((s) => s.id === activeRadio.id);
+              const next = tawshihStations[(idx + 1) % tawshihStations.length];
+              const audioEl = audioRef.current;
+              setActiveRadio(next);
+              setAudioError(false);
+              if (audioEl) {
+                audioEl.src = next.url;
+                audioEl.load();
+                audioEl.play().then(() => {
+                  setIsPlaying(true);
+                }).catch((err) => {
+                  console.error('Tawshih next error:', err);
+                  setAudioError(true);
+                  setIsPlaying(false);
+                });
+              }
+            } else {
+              setIsPlaying(false);
+            }
+          } else {
+            setIsPlaying(false);
+          }
+        }}
         onError={() => {
           setAudioError(true);
           setIsPlaying(false);
@@ -671,6 +826,13 @@ export const RadioView: React.FC = () => {
                 <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white truncate">
                   {activeRadio.name}
                 </h3>
+                {activeRadio.sequential && (
+                  <p className="text-[11px] sm:text-xs text-teal-600 dark:text-teal-400 font-medium truncate">
+                    {language === 'ar'
+                      ? `سورة ${SURAHS_METADATA[seqSurah - 1]?.nameAr ?? seqSurah} (${seqSurah}/114)`
+                      : `Surah ${SURAHS_METADATA[seqSurah - 1]?.nameEn ?? seqSurah} (${seqSurah}/114)`}
+                  </p>
+                )}
                 <p className="text-[11px] sm:text-xs text-teal-600 dark:text-teal-400 font-medium">
                   {audioError 
                     ? (language === 'ar' ? 'تعذر التشغيل' : 'Stream error') 
