@@ -247,7 +247,7 @@ export const Navbar: React.FC = () => {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -15, scale: 0.98 }}
             transition={{ duration: 0.25, ease: 'easeOut' }}
-            className={`absolute top-[68px] sm:top-[76px] left-2 right-2 z-50 p-4 sm:p-5 rounded-2xl border shadow-2xl overflow-hidden backdrop-blur-2xl transition-all ${
+            className={`absolute top-[68px] sm:top-[76px] left-2 right-2 z-50 p-4 sm:p-5 rounded-2xl border shadow-2xl overflow-y-auto max-h-[85vh] backdrop-blur-2xl transition-all ${
               theme === 'light'
                 ? 'bg-white/95 border-emerald-500/30 text-slate-800'
                 : theme === 'sepia'
@@ -305,6 +305,12 @@ export const Navbar: React.FC = () => {
                   { id: 'library', labelAr: 'المكتبة الإسلامية', labelEn: 'Islamic Library', icon: <Compass className="w-5 h-5 text-cyan-300" /> },
                   { id: 'radio', labelAr: 'إذاعة القرآن', labelEn: 'Quran Radio', icon: <Radio className="w-5 h-5 text-teal-400" /> },
                   { id: 'prayers', labelAr: 'مواقيت الصلاة', labelEn: 'Prayer Times', icon: <Clock className="w-5 h-5 text-emerald-300" /> },
+                  { id: 'index', labelAr: 'الفهرس الشامل', labelEn: 'Full Index', icon: <Layers className="w-5 h-5 text-emerald-400" /> },
+                  { id: 'saved', labelAr: 'المحفوظات والمفضلة', labelEn: 'Saved Bookmarks', icon: <BookmarkIcon className="w-5 h-5 text-amber-400" /> },
+                  { id: 'hadith', labelAr: 'الأحاديث النبوية', labelEn: 'Hadith', icon: <BookOpen className="w-5 h-5 text-amber-400" /> },
+                  { id: 'seerah', labelAr: 'السيرة النبوية', labelEn: 'Seerah', icon: <BookMarked className="w-5 h-5 text-emerald-400" /> },
+                  { id: 'stories', labelAr: 'قصص الأنبياء', labelEn: 'Prophets Stories', icon: <ScrollText className="w-5 h-5 text-purple-400" /> },
+                  { id: 'khatmah', labelAr: 'خطة الختمة', labelEn: 'Khatmah Plan', icon: <CalendarCheck className="w-5 h-5 text-teal-400" /> },
                   { id: 'video-creator', labelAr: 'صانع الفيديو', labelEn: 'Video Creator', icon: <Video className="w-5 h-5 text-purple-400" /> }
                 ].map((item) => {
                   const isActive = activeTab === item.id;
