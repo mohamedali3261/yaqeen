@@ -12,6 +12,7 @@ interface RadioStation {
   name: string;
   url: string;
   fallbackUrl?: string;
+  fallbackUrls?: string[];
   sequential?: boolean;
   serverBase?: string;
   recent_date: string;
@@ -35,6 +36,7 @@ interface RadioDataEntry {
   id: number;
   name: string;
   url: string;
+  fallbackUrls?: string[];
   country?: string;
   genres?: string[];
 }
@@ -137,6 +139,55 @@ const RECITER_LIVE_SLUG: Record<string, string> = {
 // نفس المحطة على الهوست الاحتياطي — لو الأساسي وقع نجرب البديل تلقائيًا.
 const qurangoFallback = (url: string): string | undefined =>
   url.startsWith(`${QURANGO_BACKUP}/`) ? url.replace(QURANGO_BACKUP, QURANGO_PRIMARY) : undefined;
+
+// مصادر بث "إذاعة القرآن الكريم من القاهرة" بالترتيب:
+// الأساسي ثم البدائل — لو مصدر فصل أو اتأخر في الرد بنحوّل للي بعده تلقائيًا.
+const CAIRO_QURAN_SOURCES = [
+  'https://stream.radiojar.com/8s5u5tpdtwzuv',
+  'https://radio.xecod.com/station/quran-cairo',
+  'https://n0a.radiojar.com/8s5u5tpdtwzuv',
+  'https://n12.radiojar.com/8s5u5tpdtwzuv',
+];
+
+// أي رابط لبث القاهرة من radiojar (بما فيها الروابط القديمة اللي فيها توكن) بيتعامل كمجموعة مصادر.
+const isCairoQuranSource = (url: string): boolean =>
+  /radiojar\.com\/8s5u5tpdtwzuv/i.test(url) || url.includes('radio.xecod.com/station/quran-cairo');
+
+const cairoSourcesFor = (url: string): string[] => {
+  const extra = CAIRO_QURAN_SOURCES.filter((source) => !source.includes('stream.radiojar.com'));
+  return isCairoQuranSource(url) ? [CAIRO_QURAN_SOURCES[0], ...extra] : [url];
+};
+
+// أقصى مدة نستناها للمصدر قبل ما نعتبره فاصل ونحول للي بعده.
+const SOURCE_TIMEOUT_MS = 12000;
+// مدة سماح للبث المتوقف (stalled) قبل التحويل لمصدر تاني.
+const STALL_GRACE_MS = 8000;
+
+const withTimeout = <T,>(promise: Promise<T>, ms: number): Promise<T> =>
+  new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error('source-timeout')), ms);
+    promise.then(
+      (value) => {
+        window.clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        window.clearTimeout(timer);
+        reject(error);
+      }
+    );
+  });
+
+type StationSourceFields = Pick<RadioStation, 'url' | 'fallbackUrl' | 'fallbackUrls' | 'sequential' | 'serverBase'>;
+
+// ترتيب المصادر اللي هنجربها بالتبادل: الأساسي ثم البدائل بدون تكرار.
+const stationSources = (station: StationSourceFields, firstPath?: string): string[] => {
+  const ordered = isCairoQuranSource(station.url)
+    ? [...cairoSourcesFor(station.url), ...(station.fallbackUrls ?? [])]
+    : [station.url, ...(station.fallbackUrls ?? []), ...(station.fallbackUrl ? [station.fallbackUrl] : [])];
+  const unique = Array.from(new Set(ordered.filter(Boolean)));
+  return firstPath ? unique.map((source, index) => (index === 0 ? firstPath : source)) : unique;
+};
 
 const cleanReciterName = (nameAr: string): string =>
   nameAr.replace(/\s*\((?:مرتل|المصحف المجود|المصحف المعلم)\)\s*/g, '');
@@ -320,15 +371,25 @@ const localRadioStationsData: RadioStation[] = (radioData.radios as RadioDataEnt
       radio.genres?.some((genre) => /quran|قرآن|اسلام/i.test(genre))
     )
   )
-  .map((radio) => ({
-    id: `ourquraan-${radio.id}`,
-    name: radio.name,
-    url: radio.url,
-    fallbackUrl: qurangoFallback(radio.url),
-    recent_date: new Date().toISOString(),
-    country: getCountryFromApi(radio.country, radio.name),
-    contentType: 'quran'
-  }));
+  .map((radio) => {
+    // إذاعة القاهرة: نستخدم المصدر الأساسي النظيف (بدون توكن منتهي الصلاحية)
+    // ونسيب باقي المصادر كبدائل يتحول لها المشغل تلقائيًا لو الأساسي فصل.
+    const url = isCairoQuranSource(radio.url) ? CAIRO_QURAN_SOURCES[0] : radio.url;
+    const fallbackUrls = isCairoQuranSource(radio.url)
+      ? CAIRO_QURAN_SOURCES.slice(1)
+      : radio.fallbackUrls;
+
+    return {
+      id: `ourquraan-${radio.id}`,
+      name: radio.name,
+      url,
+      fallbackUrl: qurangoFallback(url),
+      fallbackUrls,
+      recent_date: new Date().toISOString(),
+      country: getCountryFromApi(radio.country, radio.name),
+      contentType: 'quran' as RadioContentType
+    };
+  });
 
 const egyptianStations = localRadioStationsData
   .filter((radio) => radio.country === 'egypt')
@@ -580,6 +641,16 @@ export const RadioView: React.FC = () => {
   
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const playRequestRef = useRef(0);
+  const activeRadioRef = useRef<RadioStation | null>(null);
+  // سلسلة المصادر الخاصة بالمحطة الشغالة دلوقتي + رقم المصدر الحالي.
+  const sourcesRef = useRef<string[]>([]);
+  const sourceIndexRef = useRef(0);
+  const loadingSourceRef = useRef(false);
+  const chainRef = useRef(false);
+  const lastAdvanceRef = useRef(0);
+  const stallTimerRef = useRef<number | null>(null);
+  const [sourceIndex, setSourceIndex] = useState(0);
+  const [sourcesCount, setSourcesCount] = useState(0);
 
   useEffect(() => {
     setLoading(false);
@@ -590,6 +661,7 @@ export const RadioView: React.FC = () => {
   useEffect(() => {
     return () => {
       playRequestRef.current += 1;
+      if (stallTimerRef.current !== null) window.clearTimeout(stallTimerRef.current);
       audioRef.current?.pause();
       if (audioRef.current) {
         audioRef.current.removeAttribute('src');
@@ -601,6 +673,109 @@ export const RadioView: React.FC = () => {
   const sequentialSurahUrl = (station: RadioStation, surah: number): string =>
     `${station.serverBase?.replace(/\/+$/, '')}/${String(surah).padStart(3, '0')}.mp3`;
 
+  const clearStallTimer = () => {
+    if (stallTimerRef.current !== null) {
+      window.clearTimeout(stallTimerRef.current);
+      stallTimerRef.current = null;
+    }
+  };
+
+  const registerSources = (station: RadioStation, firstPath?: string) => {
+    const sources = stationSources(station, firstPath);
+    sourcesRef.current = sources;
+    sourceIndexRef.current = 0;
+    setSourceIndex(0);
+    setSourcesCount(sources.length);
+    return sources;
+  };
+
+  const selectRadio = (station: RadioStation | null) => {
+    activeRadioRef.current = station;
+    setActiveRadio(station);
+  };
+
+  // يحمّل المصدر رقم index ويحاول يشغّله.
+  // النتيجة: playing (شغال) | blocked (المتصفح منع التشغيل) | failed (المصدر وقع/اتأخر).
+  const loadSource = async (index: number, requestId: number): Promise<'playing' | 'blocked' | 'failed'> => {
+    const audio = audioRef.current;
+    const sources = sourcesRef.current;
+    if (!audio || index < 0 || index >= sources.length || requestId !== playRequestRef.current) {
+      return 'failed';
+    }
+
+    sourceIndexRef.current = index;
+    setSourceIndex(index);
+    loadingSourceRef.current = true;
+    audio.src = sources[index];
+    audio.load();
+
+    try {
+      await withTimeout(audio.play(), SOURCE_TIMEOUT_MS);
+      if (requestId !== playRequestRef.current) return 'failed';
+      setIsPlaying(true);
+      setAudioError(false);
+      return 'playing';
+    } catch (err) {
+      if (requestId !== playRequestRef.current) return 'failed';
+      const errorName = (err as DOMException | undefined)?.name;
+      console.warn(`Radio source ${index + 1}/${sources.length} failed`, sources[index], err);
+      return errorName === 'NotAllowedError' ? 'blocked' : 'failed';
+    } finally {
+      loadingSourceRef.current = false;
+    }
+  };
+
+  // يلف على المصادر من startIndex لحد ما واحد يشتغل.
+  const playFromSource = async (startIndex: number, requestId: number): Promise<boolean> => {
+    chainRef.current = true;
+    try {
+      for (let index = startIndex; index < sourcesRef.current.length; index += 1) {
+        const result = await loadSource(index, requestId);
+        if (result === 'playing') return true;
+        if (result === 'blocked' || requestId !== playRequestRef.current) return false;
+      }
+      if (requestId === playRequestRef.current) {
+        setAudioError(true);
+        setIsPlaying(false);
+      }
+      return false;
+    } finally {
+      chainRef.current = false;
+    }
+  };
+
+  // بيتنادى لو المصدر فصل أثناء البث — بنحول للمصدر اللي بعده في السلسلة.
+  const advanceToFallback = () => {
+    if (loadingSourceRef.current || chainRef.current) return; // محاولة التشغيل نفسها بتتعامل مع الفشل
+    const now = Date.now();
+    // منع القفز المزدوج لو أكتر من حدث خطأ وصل في نفس اللحظة.
+    if (now - lastAdvanceRef.current < 400) return;
+    lastAdvanceRef.current = now;
+    const station = activeRadioRef.current;
+    if (!station) {
+      setAudioError(true);
+      setIsPlaying(false);
+      return;
+    }
+    const nextIndex = sourceIndexRef.current + 1;
+    if (nextIndex < sourcesRef.current.length) {
+      void loadSource(nextIndex, playRequestRef.current);
+      return;
+    }
+    setAudioError(true);
+    setIsPlaying(false);
+  };
+
+  const handleStall = () => {
+    if (loadingSourceRef.current || stallTimerRef.current !== null) return;
+    stallTimerRef.current = window.setTimeout(() => {
+      stallTimerRef.current = null;
+      const audio = audioRef.current;
+      if (!audio || audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) return;
+      advanceToFallback();
+    }, STALL_GRACE_MS);
+  };
+
   const handlePlayPause = async (station: RadioStation) => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -609,57 +784,48 @@ export const RadioView: React.FC = () => {
       if (isPlaying) {
         audio.pause();
         setIsPlaying(false);
-      } else {
+        clearStallTimer();
+        return;
+      }
+
+      if (!audioError && audio.src) {
         try {
           await audio.play();
           setIsPlaying(true);
           setAudioError(false);
+          return;
         } catch (err) {
-          console.error('Audio play error:', err);
-          setAudioError(true);
-          setIsPlaying(false);
+          console.warn('Audio resume error, retrying sources:', err);
         }
       }
-    } else {
-      const requestId = ++playRequestRef.current;
-      audio.pause();
-      audio.removeAttribute('src');
-      audio.load();
-      setActiveRadio(station);
-      setIsPlaying(false);
-      setAudioError(false);
-      if (station.sequential) setSeqSurah(1);
 
-      audio.src = station.sequential && station.serverBase ? sequentialSurahUrl(station, 1) : station.url;
-      audio.load();
-      try {
-        await audio.play();
-        if (requestId === playRequestRef.current) {
-          setIsPlaying(true);
-        }
-      } catch (err) {
-        // لو السيرفر الأساسي وقع — جرب الهوست الاحتياطي تلقائيًا قبل إظهار الخطأ.
-        if (station.fallbackUrl) {
-          try {
-            audio.src = station.fallbackUrl;
-            audio.load();
-            await audio.play();
-            if (requestId === playRequestRef.current) {
-              setIsPlaying(true);
-              setAudioError(false);
-            }
-            return;
-          } catch (fallbackErr) {
-            console.error('Audio fallback play error:', fallbackErr);
-          }
-        }
-        if (requestId === playRequestRef.current) {
-          console.error('Audio play error:', err);
-          setAudioError(true);
-          setIsPlaying(false);
-        }
-      }
+      // المصدر فصل أو التشغيل فشل: نعيد المحاولة من أول مصدر ونجرب البدائل لو لزم.
+      const requestId = ++playRequestRef.current;
+      registerSources(
+        station,
+        station.sequential && station.serverBase ? sequentialSurahUrl(station, 1) : undefined
+      );
+      if (station.sequential) setSeqSurah(1);
+      setAudioError(false);
+      await playFromSource(0, requestId);
+      return;
     }
+
+    const requestId = ++playRequestRef.current;
+    clearStallTimer();
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
+    selectRadio(station);
+    setIsPlaying(false);
+    setAudioError(false);
+    if (station.sequential) setSeqSurah(1);
+
+    registerSources(
+      station,
+      station.sequential && station.serverBase ? sequentialSurahUrl(station, 1) : undefined
+    );
+    await playFromSource(0, requestId);
   };
 
   const [activeCategory, setActiveCategory] = useState<string>('all');
@@ -708,6 +874,10 @@ export const RadioView: React.FC = () => {
             setSeqSurah(next);
             const audioEl = audioRef.current;
             if (audioEl) {
+              sourcesRef.current = [sequentialSurahUrl(activeRadio, next)];
+              sourceIndexRef.current = 0;
+              setSourceIndex(0);
+              setSourcesCount(1);
               audioEl.src = sequentialSurahUrl(activeRadio, next);
               audioEl.load();
               audioEl.play().then(() => {
@@ -726,9 +896,10 @@ export const RadioView: React.FC = () => {
               const idx = tawshihStations.findIndex((s) => s.id === activeRadio.id);
               const next = tawshihStations[(idx + 1) % tawshihStations.length];
               const audioEl = audioRef.current;
-              setActiveRadio(next);
+              selectRadio(next);
               setAudioError(false);
               if (audioEl) {
+                registerSources(next);
                 audioEl.src = next.url;
                 audioEl.load();
                 audioEl.play().then(() => {
@@ -742,15 +913,23 @@ export const RadioView: React.FC = () => {
             } else {
               setIsPlaying(false);
             }
+          } else if (sourcesRef.current.length > 1) {
+            // البث المباشر قفل الاتصال من غير ما المستخدم يوقف — نجرب المصدر اللي بعده.
+            advanceToFallback();
           } else {
             setIsPlaying(false);
           }
         }}
         onError={() => {
-          setAudioError(true);
-          setIsPlaying(false);
+          // المصدر الحالي وقع: نحول للمصدر الاحتياطي التالي تلقائيًا قبل إظهار الخطأ.
+          advanceToFallback();
+        }}
+        onStalled={() => {
+          // البث اتوقف عن استقبال البيانات: نديّه فرصة قصيرة وبعدها نحول لمصدر تاني.
+          handleStall();
         }}
         onPlaying={() => {
+          clearStallTimer();
           setIsPlaying(true);
           setAudioError(false);
         }}
@@ -837,6 +1016,14 @@ export const RadioView: React.FC = () => {
                   {audioError 
                     ? (language === 'ar' ? 'تعذر التشغيل' : 'Stream error') 
                     : (isPlaying ? (language === 'ar' ? 'جاري البث مباشر...' : 'Live now...') : (language === 'ar' ? 'متوقف' : 'Paused'))}
+                  {sourcesCount > 1 && (
+                    <span className="text-slate-400 dark:text-slate-500">
+                      {' · '}
+                      {language === 'ar'
+                        ? `المصدر ${sourceIndex + 1}/${sourcesCount}`
+                        : `Source ${sourceIndex + 1}/${sourcesCount}`}
+                    </span>
+                  )}
                 </p>
               </div>
             </div>
