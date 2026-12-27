@@ -277,7 +277,12 @@
     {
       "id": 19,
       "name": "إذاعة القرأن الكريم من القاهرة",
-      "url": "https://n0e.radiojar.com/8s5u5tpdtwzuv?rj-ttl=5&rj-tok=AAABjW7yROAA0TUU8cXhXIAi6g",
+      "url": "https://stream.radiojar.com/8s5u5tpdtwzuv",
+      "fallbackUrls": [
+        "https://radio.xecod.com/station/quran-cairo",
+        "https://n0a.radiojar.com/8s5u5tpdtwzuv",
+        "https://n12.radiojar.com/8s5u5tpdtwzuv"
+      ],
       "img": "https://res.cloudinary.com/dpuforqi8/image/upload/v1773094204/radio_stations_v2/radio_station_001.jpg",
       "frequency": "FM 96.19"
     },

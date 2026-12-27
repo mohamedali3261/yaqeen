@@ -15,6 +15,8 @@ export default defineConfig(() => {
       host: '0.0.0.0',
       port: 9090,
       strictPort: true,
+      // السماح بفتح المعاينة من أي هوست (بيئات المعاينة المدارة مثل Arena/e2b).
+      allowedHosts: true as const,
       proxy: {
         // أي طلب يبدأ بـ /api يتحوّل للباك اند على 9091
         '/api': {
@@ -30,6 +32,7 @@ export default defineConfig(() => {
     preview: {
       host: '0.0.0.0',
       port: 9090,
+      allowedHosts: true as const,
     },
   };
 });
