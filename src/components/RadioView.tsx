@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { motion } from 'motion/react';
 import { useApp } from '../context/AppContext';
-import { Radio, Play, Pause, Search, Volume2, AlertCircle, Loader2 } from 'lucide-react';
+import { Radio, Play, Pause, Search, Volume2, AlertCircle, Loader2, Layers } from 'lucide-react';
 import { GlassButton } from './GlassButton';
 import { RECITERS_LIST, SURAHS_METADATA } from '../data/quranData';
 import { TAWASHIH_ARTISTS } from '../data/tawashihData';
@@ -159,7 +159,7 @@ const cairoSourcesFor = (url: string): string[] => {
 };
 
 // أقصى مدة نستناها للمصدر قبل ما نعتبره فاصل ونحول للي بعده.
-const SOURCE_TIMEOUT_MS = 12000;
+const SOURCE_TIMEOUT_MS = 10000;
 // مدة سماح للبث المتوقف (stalled) قبل التحويل لمصدر تاني.
 const STALL_GRACE_MS = 8000;
 
@@ -651,6 +651,11 @@ export const RadioView: React.FC = () => {
   const stallTimerRef = useRef<number | null>(null);
   const [sourceIndex, setSourceIndex] = useState(0);
   const [sourcesCount, setSourcesCount] = useState(0);
+  // المحطة اللي بنحاول نوصّلها دلوقتي (بين الكارت والبلاير: سبينر "جاري الاتصال").
+  const [connectingId, setConnectingId] = useState<string | number | null>(null);
+  // آخر لحظة وصل فيها صوت فعلي — الووتش دوج بيستخدمها لكشف البث الميت.
+  const lastProgressRef = useRef(Date.now());
+  const audioErrorRef = useRef(false);
 
   useEffect(() => {
     setLoading(false);
@@ -668,6 +673,38 @@ export const RadioView: React.FC = () => {
         audioRef.current.load();
       }
     };
+  }, []);
+
+  // ووتش دوج: لو البث شغال لكن الصوت مابقاش بيتقدم (مصدر مات من غير حدث error)
+  // بنحوّل للمصدر التالي تلقائيًا.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const audio = audioRef.current;
+      if (!audio || !activeRadioRef.current) return;
+      if (audio.paused || loadingSourceRef.current || chainRef.current) return;
+      if (Date.now() - lastProgressRef.current < STALL_GRACE_MS + 4000) return;
+      lastProgressRef.current = Date.now();
+      advanceToFallback();
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    audioErrorRef.current = audioError;
+  }, [audioError]);
+
+  // رجوع النت: لو البث واقع بخطأ والشبكة رجعت، بنعيد المحاولة من أول مصدر
+  // بدل ما المستخدم يفضل شايف "تعذر التشغيل".
+  useEffect(() => {
+    const handleOnline = () => {
+      if (!activeRadioRef.current || !audioErrorRef.current) return;
+      if (chainRef.current) return;
+      playRequestRef.current += 1;
+      lastProgressRef.current = Date.now();
+      void runChain(0);
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
   }, []);
 
   const sequentialSurahUrl = (station: RadioStation, surah: number): string =>
@@ -732,7 +769,15 @@ export const RadioView: React.FC = () => {
       for (let index = startIndex; index < sourcesRef.current.length; index += 1) {
         const result = await loadSource(index, requestId);
         if (result === 'playing') return true;
-        if (result === 'blocked' || requestId !== playRequestRef.current) return false;
+        if (result === 'blocked') {
+          // المتصفح منع التشغيل التلقائي — لازم كبسة من المستخدم تاني.
+          if (requestId === playRequestRef.current) {
+            setAudioError(true);
+            setIsPlaying(false);
+          }
+          return false;
+        }
+        if (requestId !== playRequestRef.current) return false;
       }
       if (requestId === playRequestRef.current) {
         setAudioError(true);
@@ -741,6 +786,20 @@ export const RadioView: React.FC = () => {
       return false;
     } finally {
       chainRef.current = false;
+    }
+  };
+
+  // بينفّذ سلسلة المصادر من index معيّن مع إدارة حالة "جاري الاتصال"
+  // والرجوع الآمن لأول مصدر لو الحالة اتغيّرت في النص.
+  const runChain = async (startIndex: number) => {
+    const requestId = playRequestRef.current;
+    const station = activeRadioRef.current;
+    if (!station) return false;
+    if (startIndex === 0) setConnectingId(station.id);
+    try {
+      return await playFromSource(startIndex, requestId);
+    } finally {
+      if (requestId === playRequestRef.current) setConnectingId(null);
     }
   };
 
@@ -759,11 +818,16 @@ export const RadioView: React.FC = () => {
     }
     const nextIndex = sourceIndexRef.current + 1;
     if (nextIndex < sourcesRef.current.length) {
-      void loadSource(nextIndex, playRequestRef.current);
+      setIsPlaying(false);
+      setConnectingId(station.id);
+      // مهم: بنكمل باقي السلسلة كلها (مش مصدر واحد بس) — ده كان سبب إن البث
+      // يفضل واقف على "إضغط للتشغيل" من غير أي رسالة.
+      void runChain(nextIndex);
       return;
     }
     setAudioError(true);
     setIsPlaying(false);
+    setConnectingId(null);
   };
 
   const handleStall = () => {
@@ -785,12 +849,13 @@ export const RadioView: React.FC = () => {
         audio.pause();
         setIsPlaying(false);
         clearStallTimer();
+        setConnectingId(null);
         return;
       }
 
       if (!audioError && audio.src) {
         try {
-          await audio.play();
+          await withTimeout(audio.play(), SOURCE_TIMEOUT_MS);
           setIsPlaying(true);
           setAudioError(false);
           return;
@@ -800,18 +865,19 @@ export const RadioView: React.FC = () => {
       }
 
       // المصدر فصل أو التشغيل فشل: نعيد المحاولة من أول مصدر ونجرب البدائل لو لزم.
-      const requestId = ++playRequestRef.current;
+      playRequestRef.current += 1;
       registerSources(
         station,
         station.sequential && station.serverBase ? sequentialSurahUrl(station, 1) : undefined
       );
       if (station.sequential) setSeqSurah(1);
       setAudioError(false);
-      await playFromSource(0, requestId);
+      lastProgressRef.current = Date.now();
+      await runChain(0);
       return;
     }
 
-    const requestId = ++playRequestRef.current;
+    playRequestRef.current += 1;
     clearStallTimer();
     audio.pause();
     audio.removeAttribute('src');
@@ -825,7 +891,8 @@ export const RadioView: React.FC = () => {
       station,
       station.sequential && station.serverBase ? sequentialSurahUrl(station, 1) : undefined
     );
-    await playFromSource(0, requestId);
+    lastProgressRef.current = Date.now();
+    await runChain(0);
   };
 
   const [activeCategory, setActiveCategory] = useState<string>('all');
@@ -928,8 +995,15 @@ export const RadioView: React.FC = () => {
           // البث اتوقف عن استقبال البيانات: نديّه فرصة قصيرة وبعدها نحول لمصدر تاني.
           handleStall();
         }}
+        onTimeUpdate={() => {
+          lastProgressRef.current = Date.now();
+        }}
+        onProgress={() => {
+          lastProgressRef.current = Date.now();
+        }}
         onPlaying={() => {
           clearStallTimer();
+          lastProgressRef.current = Date.now();
           setIsPlaying(true);
           setAudioError(false);
         }}
@@ -990,7 +1064,9 @@ export const RadioView: React.FC = () => {
           <div className="w-full md:w-1/2 flex items-center justify-between bg-white dark:bg-slate-900 rounded-xl sm:rounded-2xl p-2 sm:p-3 shadow-sm border border-teal-500/20">
             <div className="flex items-center gap-3 overflow-hidden">
               <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl bg-teal-500/10 flex items-center justify-center relative overflow-hidden shrink-0">
-                {isPlaying ? (
+                {connectingId === activeRadio.id ? (
+                  <Loader2 className="text-teal-500 w-5 h-5 sm:w-6 sm:h-6 animate-spin" />
+                ) : isPlaying ? (
                   <div className="absolute inset-0 flex items-center justify-center gap-1">
                     <span className="w-1 h-3 bg-teal-500 rounded-full animate-pulse" style={{ animationDelay: '0ms' }} />
                     <span className="w-1 h-5 bg-teal-500 rounded-full animate-pulse" style={{ animationDelay: '150ms' }} />
@@ -1013,9 +1089,11 @@ export const RadioView: React.FC = () => {
                   </p>
                 )}
                 <p className="text-[11px] sm:text-xs text-teal-600 dark:text-teal-400 font-medium">
-                  {audioError 
-                    ? (language === 'ar' ? 'تعذر التشغيل' : 'Stream error') 
-                    : (isPlaying ? (language === 'ar' ? 'جاري البث مباشر...' : 'Live now...') : (language === 'ar' ? 'متوقف' : 'Paused'))}
+                  {connectingId === activeRadio.id
+                    ? (language === 'ar' ? 'جاري الاتصال بالمصدر...' : 'Connecting to source...')
+                    : audioError
+                      ? (language === 'ar' ? 'تعذر التشغيل · إضغط لإعادة المحاولة' : 'Stream error · tap to retry')
+                      : (isPlaying ? (language === 'ar' ? 'جاري البث مباشر...' : 'Live now...') : (language === 'ar' ? 'متوقف' : 'Paused'))}
                   {sourcesCount > 1 && (
                     <span className="text-slate-400 dark:text-slate-500">
                       {' · '}
@@ -1030,9 +1108,18 @@ export const RadioView: React.FC = () => {
             
             <button 
               onClick={() => void handlePlayPause(activeRadio)}
-              className="w-10 h-10 sm:w-12 sm:h-12 shrink-0 rounded-lg sm:rounded-xl bg-teal-500 text-white hover:bg-teal-600 flex items-center justify-center shadow-md transition-transform hover:scale-105 active:scale-95 ml-2"
+              aria-label={isPlaying ? 'إيقاف مؤقت' : 'تشغيل'}
+              className={`w-10 h-10 sm:w-12 sm:h-12 shrink-0 rounded-lg sm:rounded-xl flex items-center justify-center shadow-md transition-transform hover:scale-105 active:scale-95 ml-2 ${
+                audioError ? 'bg-amber-500 text-white hover:bg-amber-600' : 'bg-teal-500 text-white hover:bg-teal-600'
+              }`}
             >
-              {isPlaying ? <Pause size={20} className="fill-current" /> : <Play size={20} className="fill-current ml-1" />}
+              {connectingId === activeRadio.id ? (
+                <Loader2 size={20} className="animate-spin" />
+              ) : isPlaying ? (
+                <Pause size={20} className="fill-current" />
+              ) : (
+                <Play size={20} className="fill-current ml-1" />
+              )}
             </button>
           </div>
         )}
@@ -1104,73 +1191,152 @@ export const RadioView: React.FC = () => {
                 <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
                 {group.stations.map((station, i) => {
               const isActive = activeRadio?.id === station.id;
-              
+              const isConnecting = connectingId === station.id;
+              const isStationPlaying = isActive && isPlaying;
+              const hasError = isActive && audioError && !isConnecting;
+              const mirrorCount = stationSources(station).length;
+
+              const statusLabel = isConnecting
+                ? (language === 'ar' ? 'جاري الاتصال...' : 'Connecting...')
+                : isStationPlaying
+                  ? (language === 'ar' ? 'مباشر الآن' : 'Live now')
+                  : hasError
+                    ? (language === 'ar' ? 'تعذر التشغيل · إضغط للمحاولة' : 'Failed · tap to retry')
+                    : isActive
+                      ? (language === 'ar' ? 'متوقف مؤقتًا' : 'Paused')
+                      : (language === 'ar' ? 'إضغط للتشغيل' : 'Tap to play');
+
               return (
                 <motion.div
                   key={station.id}
                   initial={{ opacity: 0, scale: 0.95 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ delay: 0.01 * Math.min(i, 30) }}
-                  className={`relative p-3 sm:p-4 rounded-2xl border transition-all cursor-pointer group flex flex-col gap-3 overflow-hidden ${
-                    isActive 
-                      ? 'bg-gradient-to-br from-teal-500 to-emerald-600 border-transparent shadow-md shadow-teal-500/20 text-white' 
-                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-teal-500/50 hover:shadow-sm hover:shadow-teal-500/10'
+                  whileHover={{ y: -3 }}
+                  whileTap={{ scale: 0.98 }}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={isStationPlaying}
+                  aria-label={`${station.name} - ${statusLabel}`}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      void handlePlayPause(station);
+                    }
+                  }}
+                  onClick={() => void handlePlayPause(station)}
+                  className={`group relative flex cursor-pointer flex-col gap-3 overflow-hidden rounded-2xl border p-3 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 sm:p-3.5 ${
+                    isStationPlaying
+                      ? 'border-transparent bg-gradient-to-br from-teal-500 to-emerald-600 text-white shadow-lg shadow-teal-500/25'
+                      : hasError
+                        ? 'border-amber-300 bg-amber-50/80 dark:border-amber-500/40 dark:bg-amber-500/10'
+                        : isActive
+                          ? 'border-teal-300 bg-teal-50/80 dark:border-teal-500/40 dark:bg-teal-500/10'
+                          : 'border-slate-200 bg-white hover:border-teal-400/60 hover:shadow-md hover:shadow-teal-500/10 dark:border-slate-800 dark:bg-slate-900'
                   }`}
-                  onClick={() => handlePlayPause(station)}
                 >
-                  {/* Background pattern for active card */}
-                  {isActive && (
-                    <div className="absolute inset-0 opacity-10 mix-blend-overlay pointer-events-none" 
-                         style={{ backgroundImage: 'radial-gradient(circle at 2px 2px, white 1px, transparent 0)', backgroundSize: '16px 16px' }} />
+                  {/* زخرفة خلفية للكارت الشغال */}
+                  {isStationPlaying && (
+                    <div
+                      className="pointer-events-none absolute inset-0 opacity-10 mix-blend-overlay"
+                      style={{ backgroundImage: 'radial-gradient(circle at 2px 2px, white 1px, transparent 0)', backgroundSize: '16px 16px' }}
+                    />
                   )}
 
-                  <div className="flex items-center justify-between z-10">
-                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-all ${
-                      isActive 
-                        ? 'bg-white/20 text-white backdrop-blur-sm' 
-                        : 'bg-slate-50 dark:bg-slate-800/50 text-teal-600 dark:text-teal-400 group-hover:bg-teal-50 dark:group-hover:bg-teal-900/30 group-hover:scale-110'
+                  <div className="relative z-10 flex items-start justify-between gap-2">
+                    <div className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl transition-all ${
+                      isStationPlaying
+                        ? 'bg-white/20 text-white backdrop-blur-sm'
+                        : hasError
+                          ? 'bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300'
+                          : 'bg-slate-50 text-teal-600 group-hover:bg-teal-50 dark:bg-slate-800/60 dark:text-teal-400 dark:group-hover:bg-teal-900/30'
                     }`}>
-                      {isActive && isPlaying ? (
-                        <div className="flex items-center justify-center gap-0.5">
-                          <span className="w-1 h-2 bg-white rounded-full animate-pulse" style={{ animationDelay: '0ms' }} />
-                          <span className="w-1 h-3.5 bg-white rounded-full animate-pulse" style={{ animationDelay: '150ms' }} />
-                          <span className="w-1 h-2.5 bg-white rounded-full animate-pulse" style={{ animationDelay: '300ms' }} />
+                      {isConnecting ? (
+                        <Loader2 size={20} className="animate-spin" />
+                      ) : isStationPlaying ? (
+                        <div className="flex items-end justify-center gap-0.5">
+                          <span className="h-2 w-1 animate-pulse rounded-full bg-white" style={{ animationDelay: '0ms' }} />
+                          <span className="h-3.5 w-1 animate-pulse rounded-full bg-white" style={{ animationDelay: '150ms' }} />
+                          <span className="h-2.5 w-1 animate-pulse rounded-full bg-white" style={{ animationDelay: '300ms' }} />
                         </div>
+                      ) : hasError ? (
+                        <AlertCircle size={20} />
                       ) : (
-                        <Radio size={20} strokeWidth={isActive ? 2 : 1.5} />
+                        <Radio size={20} strokeWidth={1.6} />
                       )}
                     </div>
-                    
+
                     <button
+                      type="button"
+                      aria-label={isStationPlaying ? 'إيقاف مؤقت' : 'تشغيل'}
                       onClick={(event) => {
                         event.stopPropagation();
                         void handlePlayPause(station);
                       }}
-                      className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-all ${
-                      isActive 
-                        ? 'bg-white text-teal-600 hover:scale-110 shadow-sm' 
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-400 group-hover:bg-teal-500 group-hover:text-white'
-                    }`}>
-                      {isActive && isPlaying ? (
-                        <Pause size={14} className="fill-current sm:w-4 sm:h-4" />
+                      className={`grid h-9 w-9 shrink-0 place-items-center rounded-full transition-all ${
+                        isStationPlaying
+                          ? 'bg-white text-teal-600 shadow-sm hover:scale-105'
+                          : isConnecting
+                            ? 'bg-teal-500/80 text-white'
+                            : 'bg-slate-100 text-slate-500 hover:bg-teal-500 hover:text-white dark:bg-slate-800 dark:text-slate-400'
+                      }`}
+                    >
+                      {isConnecting ? (
+                        <Loader2 size={15} className="animate-spin" />
+                      ) : isStationPlaying ? (
+                        <Pause size={14} className="fill-current" />
                       ) : (
-                        <Play size={14} className="fill-current ml-0.5 sm:w-4 sm:h-4" />
+                        <Play size={14} className="ml-0.5 fill-current" />
                       )}
                     </button>
                   </div>
-                  
-                  <div className="z-10 mt-1">
-                    <h4 className={`font-bold text-sm sm:text-base line-clamp-2 leading-tight transition-colors ${
-                      isActive ? 'text-white' : 'text-slate-800 dark:text-slate-200'
-                    }`} title={station.name}>
+
+                  <div className="relative z-10 mt-0.5">
+                    <h4
+                      title={station.name}
+                      className={`line-clamp-2 text-sm font-bold leading-snug transition-colors sm:text-[15px] ${
+                        isStationPlaying ? 'text-white' : 'text-slate-800 dark:text-slate-100'
+                      }`}
+                    >
                       {station.name}
                     </h4>
-                    <p className={`text-[10px] sm:text-xs mt-1.5 flex items-center gap-1.5 ${
-                      isActive ? 'text-teal-100' : 'text-slate-500 dark:text-slate-400'
-                    }`}>
-                      <span className={`w-1.5 h-1.5 rounded-full ${isActive && isPlaying ? 'bg-red-400 animate-pulse' : 'bg-slate-300 dark:bg-slate-600'}`} />
-                      {isActive && isPlaying ? (language === 'ar' ? 'مباشر' : 'Live') : (language === 'ar' ? 'إضغط للتشغيل' : 'Tap to play')}
-                    </p>
+
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[10px] font-bold sm:text-[11px] ${
+                        isStationPlaying
+                          ? 'bg-white/20 text-white'
+                          : hasError
+                            ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300'
+                            : isConnecting
+                              ? 'bg-teal-100 text-teal-700 dark:bg-teal-500/20 dark:text-teal-300'
+                              : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                      }`}>
+                        {isConnecting ? (
+                          <Loader2 size={10} className="animate-spin" />
+                        ) : isStationPlaying ? (
+                          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-400" />
+                        ) : hasError ? (
+                          <AlertCircle size={10} />
+                        ) : (
+                          <span className={`h-1.5 w-1.5 rounded-full ${isActive ? 'bg-teal-400' : 'bg-slate-300 dark:bg-slate-600'}`} />
+                        )}
+                        {statusLabel}
+                      </span>
+
+                      {mirrorCount > 1 && (
+                        <span
+                          title={language === 'ar' ? 'يوجد أكثر من مصدر بث مع تبديل تلقائي' : 'Multiple stream mirrors with auto-failover'}
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold sm:text-[11px] ${
+                            isStationPlaying
+                              ? 'bg-white/15 text-white'
+                              : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                          }`}
+                        >
+                          <Layers size={10} />
+                          {language === 'ar' ? `${mirrorCount} مصادر` : `${mirrorCount} sources`}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </motion.div>
               );
